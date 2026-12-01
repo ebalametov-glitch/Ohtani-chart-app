@@ -6,7 +6,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Goal Chart">
   <title>Goal Chart</title>
-  <link rel="manifest" href="manifest.webmanifest">
+  <!-- The sign-in cookie must travel with the manifest, or the Home Screen app cannot read it. -->
+  <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -20,6 +21,7 @@
   <script src="reports.js"></script>
   <script src="merge.js"></script>
   <script src="sync.js"></script>
+  <script src="push.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

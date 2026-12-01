@@ -62,6 +62,7 @@
     h, btn, field, input, select, open, save, ui, state: () => state, render: () => render(), close: () => dialog.close()
   });
   const reports = ReportScreens({ h, btn, field, select, ui, state: () => state, render: () => render() });
+  const notifications = PushCard({ h, btn });
   let syncStatus = '';
   let sync = { soon() {} };
   function persist() {
@@ -71,7 +72,7 @@
 
   function render() {
     if (screens.refresh()) { persist(); sync.soon(); } // record what was due on days that have just closed
-    document.getElementById('tabs').replaceChildren(...[['today', 'Today'], ['history', 'History'], ['progress', 'Progress'], ['schedule', 'Schedule'], ['grid', 'Grid'], ['actions', 'Actions'], ['data', 'Backup']]
+    document.getElementById('tabs').replaceChildren(...[['today', 'Today'], ['history', 'History'], ['progress', 'Progress'], ['schedule', 'Schedule'], ['grid', 'Grid'], ['actions', 'Actions'], ['data', 'Settings']]
       .map(([id, name]) => btn(name, () => { ui.tab = id; ui.date = null; ui.month = null; render(); }, ui.tab === id ? 'on' : '')));
     view.replaceChildren(...[
       syncStatus === 'signin' && h('p', { className: 'warn' }, 'Sign-in expired. Changes are kept on this device. ', btn('Sign in again', () => location.reload())),
@@ -391,6 +392,7 @@
       confirmThen('Replace everything on this device with the backup?', () => { state = parsed; save(); });
     }
     return [
+      notifications(),
       h('p', { textContent: syncStatus === 'ok' ? 'Synced with your Cloudflare database. A change or erase here reaches your other devices too.' : 'Data is stored in this browser on this device and is not syncing right now.' }),
       h('div', { className: 'card' }, h('strong', { textContent: 'Export' }), box,
         h('div', { className: 'row' },

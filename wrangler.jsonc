@@ -5,6 +5,8 @@
   // Sign-in settings are added in the Cloudflare dashboard; keep them across deploys.
   "keep_vars": true,
   "preview_urls": false,
+  // Checks every minute for notifications to send.
+  "triggers": { "crons": ["* * * * *"] },
   "assets": { "directory": "./app/", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "d1_databases": [
     { "binding": "DB", "database_name": "ohtani-chart", "database_id": "203c9bf7-3769-47b9-9659-2025d9fd158d" }

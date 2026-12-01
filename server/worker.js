@@ -1,6 +1,8 @@
 // Sync API. Cloudflare Access signs the user in; this code checks Access's token again
 // and refuses everything if sign-in is not set up.
 // Settings (dashboard only, never in the repository): TEAM_DOMAIN, POLICY_AUD, ALLOWED_EMAIL.
+import * as push from './push.js';
+
 const MAX_BYTES = 1_500_000;
 const KEEP_VERSIONS = 50;
 let keyCache = { url: '', at: 0, keys: [] };
@@ -52,16 +54,33 @@ const current = async db => {
 };
 
 export default {
+  // The Worker is also the timer: Pages cannot run on a schedule.
+  async scheduled(event, env) {
+    await push.sendDue(env.DB);
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     if (!(await signedIn(request, env))) return json({ error: 'Not signed in' }, 403);
+    const ownPage = () => request.headers.get('origin') === url.origin && String(request.headers.get('content-type')).startsWith('application/json');
+    if (url.pathname === '/api/push') {
+      let body = null;
+      if (request.method === 'POST') {
+        if (!ownPage()) return json({ error: 'Refused' }, 403);
+        const text = await request.text();
+        if (text.length > 5000) return json({ error: 'Too large' }, 413);
+        try { body = JSON.parse(text); } catch (e) { return json({ error: 'Bad request' }, 400); }
+      } else if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+      const [status, reply] = await push.api(request.method, body, env.DB);
+      return json(reply, status);
+    }
     if (url.pathname !== '/api/state') return json({ error: 'Not found' }, 404);
     if (request.method === 'GET') return json(await current(env.DB));
     if (request.method !== 'PUT') return json({ error: 'Method not allowed' }, 405);
 
     // Only this app's own pages may write.
-    if (request.headers.get('origin') !== url.origin || !String(request.headers.get('content-type')).startsWith('application/json'))
+    if (!ownPage())
       return json({ error: 'Refused' }, 403);
     const text = await request.text();
     if (new TextEncoder().encode(text).length > MAX_BYTES) return json({ error: 'Too large' }, 413);
