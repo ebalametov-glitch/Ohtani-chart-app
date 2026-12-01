@@ -35,7 +35,7 @@ test('weekly actions are judged only when the week is over or already met', () =
   const state = setup(), run = state.actions.g;
   assert.equal(R.score(state, run, noon('2026-01-08')).rate, null);
   const s = R.score(state, run, noon('2026-01-13'));
-  assert.deepEqual([s.count, s.rate, s.needed], [1, 0.5, null]);
+  assert.deepEqual([s.count, s.rate, s.needed], [1, 0.5, 0]);
 });
 
 test('days before an action was added are not counted against it', () => {
@@ -54,4 +54,18 @@ test('furthest below target, miss reasons and monthly export', () => {
   assert.equal(R.monthDays('2026-12').length, 31);
   const csv = R.monthCsv(state, '2026-01', ['r', 'w'], now);
   assert.ok(csv.includes('"\'=SUM(A1)","80%","50%","2 day(s)"'), csv.split('\r\n')[1]);
+});
+
+test('scores cover the last 30 days, and recovery allows for old misses dropping out', () => {
+  const state = setup();
+  const read = state.actions.r;
+  for (let i = 0; i < 40; i++) {
+    const d = L.addDays('2026-01-05', i);
+    state.log[d] = { entries: i < 10 ? {} : { r: { status: 'done' } } };
+  }
+  const later = noon(L.addDays('2026-01-05', 40)); // days 11 to 39 are in the window, all done
+  assert.deepEqual([R.score(state, read, later).rate, R.score(state, read, later).count], [1, 29]);
+  read.successPct = 100;
+  const early = noon(L.addDays('2026-01-05', 20));
+  assert.equal(R.score(state, read, early).needed, 19); // today is done; 19 more days until the last miss is 30 days old
 });

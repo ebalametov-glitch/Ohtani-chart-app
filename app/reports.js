@@ -28,16 +28,17 @@
         return `This week: ${action.perWeek - Math.max(0, left)} of ${action.perWeek}` + (left > 0 ? `, ${left} more to go.` : ', met.');
       }
       if (!s.below) return '';
-      if (s.needed === null) return 'The target is 100%, so a missed day cannot be recovered.';
+      if (s.needed === null) return `No upcoming scheduled day brings it back to ${pct(s.target)} within 60 days.`;
       return `To get back to ${pct(s.target)}: do the next ${s.needed} in full.`;
     }
 
     function actionCard(id) {
       const action = state().actions[id], s = R.score(state(), action, now());
       const detail = h('span', { className: 'muted' });
-      let upcoming = 0;
+      let ahead = 0;
       const squares = R.strip(state(), action, now()).map(x => {
-        const recover = x.state === 'upcoming' && s.below && (s.needed === null || upcoming++ < s.needed);
+        // Today, while still open, is the first of the results needed.
+        const recover = (x.state === 'upcoming' || x.state === 'pending') && s.below && ahead++ < s.needed && x.state === 'upcoming';
         return square(x, recover ? 'recover' : '', detail);
       });
       const text = advice(action, s);
@@ -78,7 +79,7 @@
     function reasonChart(ids, from, to) {
       const rows = R.pareto(state(), ids, from, to);
       const top = rows.length ? rows[0].count : 0;
-      return h('div', { className: 'card' }, h('strong', { textContent: 'Why actions were missed' }),
+      return h('div', { className: 'card' }, h('strong', { textContent: from ? 'Why actions were missed' : 'Why actions were missed (since start)' }),
         !rows.length && h('div', { className: 'muted', textContent: 'No reasons recorded yet. Choose them in the daily review.' }),
         rows.map(r => h('div', { className: 'bar' }, h('span', { textContent: r.reason }),
           h('div', {}, h('i', { style: `width:${100 * r.count / top}%` })),
@@ -88,7 +89,7 @@
 
     function sleepCard(from, to) {
       const s = R.sleep(state(), from, to);
-      return h('div', { className: 'card' }, h('strong', { textContent: 'Sleep' }),
+      return h('div', { className: 'card' }, h('strong', { textContent: from === state().since && !ui.month ? 'Sleep (since start)' : 'Sleep' }),
         !s.nights.length ? h('div', { className: 'muted', textContent: 'No sleep times recorded yet.' }) : [
           h('div', { textContent: 'Average sleep: ' + (s.slept === null ? '–' : hm(s.slept)) }),
           h('div', { textContent: 'Average bedtime delay: ' + (s.delay === null ? '– (needs a Sleep item in the schedule)' : s.delay > 0 ? hm(s.delay) + ' late' : 'on time or early') }),
@@ -157,7 +158,7 @@
         h('div', { className: 'card' },
           h('div', { className: 'row tight' }, h('strong', { className: 'grow', textContent: title() }), badge(overall, pct(overall.rate))),
           h('div', { className: 'muted', textContent: overall.rate === null ? 'Scores appear after your first finished day.' : scoreText(overall) }),
-          h('div', { className: 'muted', textContent: 'Score: done counts 1, partial counts as its share, missed 0. Paused days are left out. Each action weighs the same.' })),
+          h('div', { className: 'muted', textContent: 'Score covers the last 30 days: done counts 1, partial counts as its share, missed 0. Paused days are left out. Each action weighs the same.' })),
         goal && colouredGrid(goal),
         h('div', { className: 'card' }, h('strong', { textContent: 'Furthest below target' }),
           !behind.length && h('div', { className: 'muted', textContent: overall.rate === null ? 'Nothing to show yet.' : 'Nothing is below target.' }),

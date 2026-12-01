@@ -4,7 +4,7 @@
   const node = typeof module !== 'undefined';
   const L = node ? require('./logic.js') : root.Logic;
   const T = node ? require('./tracking.js') : root.Tracking;
-  const AHEAD = 7;
+  const AHEAD = 7, WINDOW = 30; // scores cover the last 30 days
 
   const firstDay = (state, action) => (action.created > state.since ? action.created : state.since);
   const entryOf = (state, date, id) => state.log[date]?.entries?.[id];
@@ -39,7 +39,7 @@
       const times = days.filter(d => T.ratio(action, entryOf(state, d, action.id)) >= 1).length;
       const value = Math.min(1, times / action.perWeek);
       if (value < 1 && now < T.closeAt(state, days[6])) continue;
-      units.push(value);
+      units.push({ date: w, value });
     }
     return units;
   }
@@ -49,19 +49,33 @@
     const units = [];
     for (const date of range(from, to)) {
       const s = dayState(state, action, date, now);
-      if (s === 'done') units.push(1);
-      else if ((s === 'partial' || s === 'missed') && now >= T.closeAt(state, date)) units.push(T.ratio(action, entryOf(state, date, action.id)));
+      if (s === 'done') units.push({ date, value: 1 });
+      else if ((s === 'partial' || s === 'missed') && now >= T.closeAt(state, date)) units.push({ date, value: T.ratio(action, entryOf(state, date, action.id)) });
     }
     return units;
   }
 
-  function score(state, action, now, from = state.since, to = T.currentDay(state, now)) {
+  // How many full results in a row bring the rolling score back to target, as old days drop out.
+  // null: no scheduled day in the next 60 reaches it.
+  function recovery(state, action, units, target, now) {
+    const today = T.currentDay(state, now);
+    let full = 0;
+    for (let d = units.some(u => u.date === today) ? L.addDays(today, 1) : today, i = 0; i < 60; i++, d = L.addDays(d, 1)) {
+      if (!L.actionsOn(state, d).some(a => a.id === action.id)) continue;
+      full++;
+      const kept = units.filter(u => u.date > L.addDays(d, -WINDOW));
+      if ((kept.reduce((n, u) => n + u.value, 0) + full) / (kept.length + full) >= target - 1e-9) return full;
+    }
+    return null;
+  }
+
+  function score(state, action, now, from, to = T.currentDay(state, now)) {
+    from = from || L.addDays(to, 1 - WINDOW);
     const units = (action.freq === 'weekly' ? weekUnits : dayUnits)(state, action, from < state.since ? state.since : from, to, now);
-    const sum = units.reduce((a, b) => a + b, 0), target = (action.successPct || 80) / 100;
+    const sum = units.reduce((n, u) => n + u.value, 0), target = (action.successPct || 80) / 100;
     const rate = units.length ? sum / units.length : null;
     const below = rate !== null && rate < target - 1e-9;
-    // How many full results in a row bring the score back to target.
-    const needed = !below ? 0 : target >= 1 ? null : Math.ceil((target * units.length - sum) / (1 - target) - 1e-9);
+    const needed = below && action.freq !== 'weekly' ? recovery(state, action, units, target, now) : 0;
     return { rate, target, count: units.length, sum, below, needed, unit: action.freq === 'weekly' ? 'week' : 'day' };
   }
 
@@ -139,6 +153,6 @@
     return '﻿' + rows.map(r => r.map(cell).join(',')).join('\r\n');
   }
 
-  const api = { AHEAD, range, dayState, strip, score, weekSoFar, combined, level, areaActions, goalActions, worst, pareto, sleep, monthDays, monthCsv };
+  const api = { AHEAD, WINDOW, range, dayState, strip, score, weekSoFar, combined, level, areaActions, goalActions, worst, pareto, sleep, monthDays, monthCsv };
   if (node) module.exports = api; else root.Report = api;
 })(this);

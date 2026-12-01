@@ -78,6 +78,7 @@ Inputs: open actions, mood and energy (1–5), why missed, what went well, how y
 
 - Daily squares or circles run from the start date to today plus 7 days.
 - States: done, partial, missed, not scheduled, upcoming (faded).
+- Scores cover the last 30 days; squares show everything since the start. Monthly reports score that month.
 - Upcoming days are highlighted where an action is below target, showing what is needed to recover.
 
 **Also included**
