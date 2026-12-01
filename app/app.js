@@ -63,6 +63,7 @@
     snooze: (...args) => notifications.snooze(...args)
   });
   const reports = ReportScreens({ h, btn, field, select, ui, state: () => state, render: () => render() });
+  const advice = AdviceScreen({ h, btn, field, input, open, close: () => dialog.close(), render: () => render() });
   const notifications = PushCard({ h, btn, field, input, state: () => state, save });
   let syncStatus = '';
   let sync = { soon() {} };
@@ -73,13 +74,13 @@
 
   function render() {
     if (screens.refresh()) { persist(); sync.soon(); } // record what was due on days that have just closed
-    document.getElementById('tabs').replaceChildren(...[['today', 'Today'], ['history', 'History'], ['progress', 'Progress'], ['schedule', 'Schedule'], ['grid', 'Grid'], ['actions', 'Actions'], ['data', 'Settings']]
+    document.getElementById('tabs').replaceChildren(...[['today', 'Today'], ['history', 'History'], ['progress', 'Progress'], ['schedule', 'Schedule'], ['grid', 'Grid'], ['actions', 'Actions'], ['advice', 'Advice'], ['data', 'Settings']]
       .map(([id, name]) => btn(name, () => { ui.tab = id; ui.date = null; ui.month = null; render(); }, ui.tab === id ? 'on' : '')));
     view.replaceChildren(...[
       syncStatus === 'signin' && h('p', { className: 'warn' }, 'Sign-in expired. Changes are kept on this device. ', btn('Sign in again', () => location.reload())),
       (syncStatus === 'error' || syncStatus === 'offline') && h('p', { className: 'muted', textContent: (syncStatus === 'offline' ? 'Offline.' : 'Could not sync.') + ' Changes are kept on this device and will sync later.' }),
       saveFailed && h('p', { className: 'warn', textContent: 'This browser could not save. Copy a backup before closing.' }),
-      ...{ today: screens.today, history: screens.history, progress: reports.progress, schedule, grid, actions, data }[ui.tab]()
+      ...{ today: screens.today, history: screens.history, progress: reports.progress, advice: advice.screen, schedule, grid, actions, data }[ui.tab]()
     ].filter(Boolean));
     const scroller = view.querySelector('.scroll');
     if (scroller) { scroller.scrollTop = ui.scroll; scroller.onscroll = () => { ui.scroll = scroller.scrollTop; }; }

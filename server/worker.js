@@ -2,6 +2,7 @@
 // and refuses everything if sign-in is not set up.
 // Settings (dashboard only, never in the repository): TEAM_DOMAIN, POLICY_AUD, ALLOWED_EMAIL.
 import * as push from './push.js';
+import * as suggest from './suggest.js';
 
 const MAX_BYTES = 1_500_000;
 const KEEP_VERSIONS = 50;
@@ -64,6 +65,15 @@ export default {
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     if (!(await signedIn(request, env))) return json({ error: 'Not signed in' }, 403);
     const ownPage = () => request.headers.get('origin') === url.origin && String(request.headers.get('content-type')).startsWith('application/json');
+    if (url.pathname === '/api/suggestions') {
+      let body = null;
+      if (request.method === 'POST') {
+        if (!ownPage()) return json({ error: 'Refused' }, 403);
+        try { body = JSON.parse(await request.text()); } catch (e) { return json({ error: 'Bad request' }, 400); }
+      } else if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+      const [status, reply] = await suggest.api(request.method, body, env.DB);
+      return json(reply, status);
+    }
     if (url.pathname === '/api/push') {
       let body = null;
       if (request.method === 'POST') {
