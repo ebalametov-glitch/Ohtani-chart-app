@@ -1,8 +1,8 @@
-/* The notifications card: allow them on this device and send a test. */
+/* Notifications: allow them on this device, set reminder options, and hand the plan to the server. */
 (function () {
-  window.PushCard = function ({ h, btn }) {
+  window.PushCard = function ({ h, btn, field, input, state, save }) {
     const card = h('div', { className: 'card' });
-    let info = null, subscription = null, message = '', loaded = false;
+    let info = null, subscription = null, message = '', loaded = false, uploaded = null;
     const served = /^https?:$/.test(location.protocol);
     const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
     const apple = /iPhone|iPad/.test(navigator.userAgent);
@@ -61,6 +61,34 @@
       return /^2/.test(t.status) ? 'Sent to the push service at ' + new Date(t.sent).toLocaleTimeString('en-GB') + '.' : 'Sending failed: ' + t.status;
     });
 
+    // Reminder times are worked out here and sent only when they change.
+    async function upload() {
+      if (!served) return;
+      const local = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
+      const items = Reminders.plan(state(), Math.floor(local.getTime() / 60000)).slice(0, 200).map(r => {
+        const wall = new Date(r.when * 60000);
+        return { id: r.id, title: r.title.slice(0, 100), body: r.body.slice(0, 200),
+          due: new Date(wall.getTime() + wall.getTimezoneOffset() * 60000).toISOString() };
+      });
+      const text = JSON.stringify(items);
+      if (text === uploaded) return;
+      uploaded = text;
+      try { await call({ action: 'plan', items }); } catch (e) { uploaded = null; /* tried again after the next sync */ }
+    }
+
+    const snooze = (id, title, text) => call({ action: 'snooze', id, title, text });
+
+    function options() {
+      const now = Reminders.settings(state());
+      const set = change => { state().reminders = { ...Reminders.settings(state()), ...change }; save(); };
+      const number = (key, min, max) => input(now[key], { type: 'number', min, max, inputMode: 'numeric',
+        onchange: e => set({ [key]: Math.min(max, Math.max(min, Math.round(+e.target.value) || Reminders.DEFAULTS[key])) }) });
+      return [
+        h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: now.on, onchange: e => set({ on: e.target.checked }) }), 'Reminders on'),
+        h('div', { className: 'row' }, field('Minutes before an activity', number('lead', 0, 120)), field('Most per day', number('limit', 2, 30)))
+      ];
+    }
+
     function draw() {
       let body;
       if (!served) body = [h('p', { className: 'muted', textContent: 'Notifications work only in the online app.' })];
@@ -68,16 +96,20 @@
       else if (!info) body = [h('p', { className: 'muted', textContent: message ? '' : 'Loading…' })];
       else if (!subscription) body = [btn('Allow notifications', allow, 'primary')];
       else body = [h('div', { className: 'row' }, btn('Send test notification', test, 'primary'), btn('Check last test', check))];
-      card.replaceChildren(h('strong', { textContent: 'Notifications (test)' }), ...body, h('p', { className: 'muted', textContent: message }));
+      card.replaceChildren(h('div', {}, h('strong', { textContent: 'Reminders' })), ...options(), ...body, h('p', { className: 'muted', textContent: message }));
     }
 
-    return () => {
-      if (!loaded) {
-        loaded = true;
+    return {
+      upload,
+      snooze,
+      card: () => {
         draw();
-        if (served && supported) load();
+        if (!loaded) {
+          loaded = true;
+          if (served && supported) load();
+        }
+        return card;
       }
-      return card;
     };
   };
 })();

@@ -101,16 +101,64 @@ export async function api(method, body, db) {
     ]);
     return [200, { ok: true }];
   }
+  if (body?.action === 'plan') {
+    const items = body.items;
+    const text = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
+    if (!Array.isArray(items) || items.length > 200 ||
+      !items.every(r => r && text(r.id, 200) && text(r.title, 100) && text(r.body, 200) && !Number.isNaN(Date.parse(r.due))))
+      return [400, { error: 'Bad request' }];
+    // Replace what is still waiting. What was already sent stays, so it is never sent twice.
+    await db.batch([
+      db.prepare("DELETE FROM push_queue WHERE (sent IS NULL AND id NOT LIKE 'snooze|%') OR due < ?").bind(ago(72 * 60)),
+      ...items.map(r => db.prepare('INSERT OR IGNORE INTO push_queue (id, due, title, body) VALUES (?, ?, ?, ?)')
+        .bind(r.id, new Date(r.due).toISOString(), r.title, r.body))
+    ]);
+    return [200, { ok: true }];
+  }
+  if (body?.action === 'snooze') {
+    const { id, title, text } = body;
+    if (![id, title, text].every(v => typeof v === 'string' && v.length > 0 && v.length <= 200)) return [400, { error: 'Bad request' }];
+    const due = new Date(Date.now() + 15 * 60000).toISOString();
+    await db.prepare('INSERT OR IGNORE INTO push_queue (id, due, title, body) VALUES (?, ?, ?, ?)')
+      .bind('snooze|' + Date.now() + '|' + id.replace(/^(snooze\|\d+\|)+/, ''), due, title, text).run();
+    return [200, { ok: true }];
+  }
   return [400, { error: 'Bad request' }];
 }
 
+const ago = minutes => new Date(Date.now() - minutes * 60000).toISOString();
+
 /** Run by the Worker's timer every minute. */
 export async function sendDue(db) {
+  if (!(await sendTest(db))) await sendReminder(db);
+}
+
+// One reminder per run, to stay inside the free plan's processing time.
+async function sendReminder(db) {
+  // Anything over half an hour late is no longer useful.
+  const late = await db.prepare("UPDATE push_queue SET sent = ?, status = 'too late' WHERE sent IS NULL AND due < ?").bind(new Date().toISOString(), ago(30)).run();
+  const next = await db.prepare('SELECT id, title, body FROM push_queue WHERE sent IS NULL AND due <= ? ORDER BY due LIMIT 1').bind(new Date().toISOString()).first();
+  if (!next) return late;
+  const claim = await db.prepare('UPDATE push_queue SET sent = ? WHERE id = ? AND sent IS NULL').bind(new Date().toISOString(), next.id).run();
+  if (!claim.meta.changes) return;
+  const { results } = await db.prepare('SELECT endpoint, p256dh, auth FROM push_subs ORDER BY created DESC LIMIT 3').all();
+  const statuses = [];
+  for (const subscription of results) {
+    try {
+      statuses.push(await send(db, subscription, { title: next.title, body: next.body, id: next.id }));
+    } catch (e) {
+      statuses.push('error: ' + String(e.message).slice(0, 100));
+    }
+  }
+  await db.prepare('UPDATE push_queue SET status = ? WHERE id = ?').bind(statuses.join(', ') || 'no devices', next.id).run();
+}
+
+async function sendTest(db) {
   const test = await db.prepare('SELECT id, endpoint FROM push_tests WHERE sent IS NULL AND due <= ? LIMIT 1').bind(new Date().toISOString()).first();
-  if (!test) return;
+  if (!test) return false;
   // Claim it first, so it can never be sent twice.
   const claim = await db.prepare('UPDATE push_tests SET sent = ? WHERE id = ? AND sent IS NULL').bind(new Date().toISOString(), test.id).run();
-  if (!claim.meta.changes) return;
+  if (!claim.meta.changes) return true;
   const subscription = await db.prepare('SELECT endpoint, p256dh, auth FROM push_subs WHERE endpoint = ?').bind(test.endpoint).first();
   let status = 'not registered';
   if (subscription) {
@@ -121,4 +169,5 @@ export async function sendDue(db) {
     }
   }
   await db.prepare('UPDATE push_tests SET status = ? WHERE id = ?').bind(status, test.id).run();
+  return true;
 }

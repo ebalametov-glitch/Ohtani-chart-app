@@ -69,7 +69,7 @@ export default {
       if (request.method === 'POST') {
         if (!ownPage()) return json({ error: 'Refused' }, 403);
         const text = await request.text();
-        if (text.length > 5000) return json({ error: 'Too large' }, 413);
+        if (text.length > 60000) return json({ error: 'Too large' }, 413);
         try { body = JSON.parse(text); } catch (e) { return json({ error: 'Bad request' }, 400); }
       } else if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
       const [status, reply] = await push.api(request.method, body, env.DB);

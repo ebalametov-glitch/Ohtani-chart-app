@@ -14,6 +14,7 @@ function d1() {
     const stmt = {
       bind: (...a) => { args = a; return stmt; },
       first: async () => db.prepare(sql).get(...args) || null,
+      all: async () => ({ results: db.prepare(sql).all(...args) }),
       run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...args).changes) } })
     };
     return stmt;
@@ -81,6 +82,29 @@ test('a device the service no longer knows is forgotten', async () => {
     await api('POST', { action: 'test', endpoint: subscription.endpoint }, db);
     await sendDue(db);
     assert.equal((await api('POST', { action: 'test', endpoint: subscription.endpoint }, db))[0], 404);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('queued reminders are sent once, late ones dropped, a new plan replaces the old', async () => {
+  const db = d1(), sent = [], realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => { sent.push(options); return new Response(null, { status: 201 }); };
+  const item = (id, minutes) => ({ id, title: id, body: 'x', due: new Date(Date.now() + minutes * 60000).toISOString() });
+  const plan = items => api('POST', { action: 'plan', items }, db);
+  try {
+    await api('POST', { action: 'subscribe', subscription }, db);
+    assert.equal((await plan([item('old', -60), item('now', -1), item('later', 60)]))[0], 200);
+    await sendDue(db);
+    await plan([item('now', -1), item('other', 60)]);
+    await sendDue(db);
+    assert.deepEqual(sent.map(o => decrypt(Buffer.from(o.body)).id), ['now']);
+    assert.equal((await api('POST', { action: 'snooze', id: 'now', title: 't', text: 'x' }, db))[0], 200);
+    await plan([]);
+    const left = (await db.prepare("SELECT id FROM push_queue WHERE sent IS NULL").all()).results;
+    assert.equal(left.length, 1);
+    assert.match(left[0].id, /^snooze\|\d+\|now$/);
+    assert.equal((await plan([{ id: 'bad' }]))[0], 400);
   } finally {
     globalThis.fetch = realFetch;
   }

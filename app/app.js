@@ -59,10 +59,11 @@
   }
 
   const screens = TrackingScreens({
-    h, btn, field, input, select, open, save, ui, state: () => state, render: () => render(), close: () => dialog.close()
+    h, btn, field, input, select, open, save, ui, state: () => state, render: () => render(), close: () => dialog.close(),
+    snooze: (...args) => notifications.snooze(...args)
   });
   const reports = ReportScreens({ h, btn, field, select, ui, state: () => state, render: () => render() });
-  const notifications = PushCard({ h, btn });
+  const notifications = PushCard({ h, btn, field, input, state: () => state, save });
   let syncStatus = '';
   let sync = { soon() {} };
   function persist() {
@@ -412,7 +413,7 @@
       confirmThen('Replace everything on this device with the backup?', () => { state = parsed; save(); });
     }
     return [
-      notifications(),
+      notifications.card(),
       h('p', { textContent: syncStatus === 'ok' ? 'Synced with your Cloudflare database. A change or erase here reaches your other devices too.' : 'Data is stored in this browser on this device and is not syncing right now.' }),
       h('div', { className: 'card' }, h('strong', { textContent: 'Export' }), box,
         h('div', { className: 'row' },
@@ -430,7 +431,10 @@
     getState: () => state,
     setState: next => { state = next; persist(); render(); },
     busy: () => dialog.open,
-    onStatus: status => { if (status !== syncStatus) { syncStatus = status; if (!dialog.open) render(); } }
+    onStatus: status => {
+      if (status === 'ok') notifications.upload(); // only from data that is up to date
+      if (status !== syncStatus) { syncStatus = status; if (!dialog.open) render(); }
+    }
   });
   narrow.addEventListener('change', render);
   // Opening, closing and reminders on screen follow the clock.
@@ -438,4 +442,15 @@
   setInterval(tick, 60000);
   document.addEventListener('visibilitychange', tick);
   render();
+
+  // A tapped notification opens its buttons.
+  function fromHash() {
+    const match = location.hash.match(/^#r=(.+)$/);
+    if (!match) return;
+    history.replaceState(null, '', location.pathname);
+    screens.remind(decodeURIComponent(match[1]));
+  }
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => e.data?.remind && screens.remind(e.data.remind));
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
 })();

@@ -2,7 +2,7 @@
 
 ## Status
 
-Steps 1 to 3 of 5 are built: schedule, goals, grid and actions; check-ins, sleep, reviews and sync; progress reports with monthly export (print to PDF, or CSV for Excel). Step 4 (reminders) has started with a test notification only (Settings tab). The app is hosted on Cloudflare Pages (build output directory `app`, API in `functions/`); the D1 binding `DB` and the sign-in settings are made in the Cloudflare dashboard.
+Steps 1 to 3 of 5 are built: schedule, goals, grid and actions; check-ins, sleep, reviews and sync; progress reports with monthly export (print to PDF, or CSV for Excel). Step 4 (reminders) is built; options are on the Settings tab. The app is hosted on Cloudflare Pages (build output directory `app`, API in `functions/`); the D1 binding `DB` and the sign-in settings are made in the Cloudflare dashboard.
 
 - Run: open `app/index.html` in a browser. No install or build is needed.
 - Test: `npm test`
@@ -70,7 +70,9 @@ Inputs: open actions, mood and energy (1–5), why missed, what went well, how y
 
 - Sent to the iPhone (iOS 16.4 or later) by Cloudflare. The app must be added to the Home Screen.
 - iPhone does not allow buttons on web notifications: tapping one opens the app, where Done, Partial, Snooze and Skip are offered.
-- Defaults, adjustable in the app: 30 minutes before scheduled actions such as gym; water spread across waking hours and shifted if you drink late; reviews when they open, plus one follow-up 45 minutes later.
+- The app works out the next 7 days of reminders and updates them after each sync, so open it at least once a week.
+- Scheduled activities remind only when tracked as an action; background items remind at their exact time; a number action about water is spread through the day. Skip closes the reminder and records nothing.
+- Defaults (minutes before and daily number adjustable in the app): 30 minutes before scheduled actions such as gym; water spread across waking hours and shifted if you drink late; reviews when they open, plus one follow-up 45 minutes later.
 - Nothing during sleep hours; at most 8 a day, reviews first.
 - The Worker (`workers.dev`) runs the timer, because Pages cannot run on a schedule. The notification signing keys are created on first use and stored only in the D1 database.
 
