@@ -92,7 +92,8 @@
     function draw() {
       let body;
       if (!served) body = [h('p', { className: 'muted', textContent: 'Notifications work only in the online app.' })];
-      else if (!supported) body = [h('p', { textContent: apple ? 'On iPhone: open this page in Safari, tap Share, then Add to Home Screen. Open the app from that icon and come back here.' : 'This browser does not support notifications.' })];
+      else if (!apple) body = [h('p', { className: 'muted', textContent: 'Reminders are sent to your iPhone only. These options apply there.' })];
+      else if (!supported) body = [h('p', { textContent: 'On iPhone: open this page in Safari, tap Share, then Add to Home Screen. Open the app from that icon and come back here.' })];
       else if (!info) body = [h('p', { className: 'muted', textContent: message ? '' : 'Loading…' })];
       else if (!subscription) body = [btn('Allow notifications', allow, 'primary')];
       else body = [h('div', { className: 'row' }, btn('Send test notification', test, 'primary'), btn('Check last test', check))];
@@ -106,7 +107,7 @@
         draw();
         if (!loaded) {
           loaded = true;
-          if (served && supported) load();
+          if (served && supported && apple) load();
         }
         return card;
       }

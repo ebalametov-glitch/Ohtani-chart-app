@@ -69,7 +69,8 @@ Inputs: open actions, mood and energy (1–5), why missed, what went well, how y
 **Reminders**
 
 - Sent to the iPhone (iOS 16.4 or later) by Cloudflare. The app must be added to the Home Screen.
-- iPhone does not allow buttons on web notifications: tapping one opens the app, where Done, Partial, Snooze and Skip are offered.
+- Reminders go to the iPhone only. iPhone does not allow buttons on web notifications, so tapping one opens the app.
+- A reminder before an activity has nothing to record. When the activity ends, a second one asks about it, and tapping it offers Done, Partial, No, Snooze and Skip.
 - The app works out the next 7 days of reminders and updates them after each sync, so open it at least once a week.
 - Scheduled activities remind only when tracked as an action; background items remind at their exact time; a number action about water is spread through the day. Skip closes the reminder and records nothing.
 - Defaults (minutes before and daily number adjustable in the app): 30 minutes before scheduled actions such as gym; water spread across waking hours and shifted if you drink late; reviews when they open, plus one follow-up 45 minutes later.

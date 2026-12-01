@@ -141,7 +141,8 @@ async function sendReminder(db) {
   if (!next) return late;
   const claim = await db.prepare('UPDATE push_queue SET sent = ? WHERE id = ? AND sent IS NULL').bind(new Date().toISOString(), next.id).run();
   if (!claim.meta.changes) return;
-  const { results } = await db.prepare('SELECT endpoint, p256dh, auth FROM push_subs ORDER BY created DESC LIMIT 3').all();
+  // Reminders go to the iPhone only (Apple's push service).
+  const { results } = await db.prepare("SELECT endpoint, p256dh, auth FROM push_subs WHERE endpoint LIKE 'https://web.push.apple.com/%' ORDER BY created DESC LIMIT 2").all();
   const statuses = [];
   for (const subscription of results) {
     try {

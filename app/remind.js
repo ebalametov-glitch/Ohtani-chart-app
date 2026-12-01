@@ -64,6 +64,8 @@
       } else if (action) {
         covered.add(action.id);
         add(start - lead, 1, 'action', action.id, o.slot.start, action.name, 'Starts at ' + L.toTime(o.slot.start) + '.', done);
+        // Recording is asked for only once the activity is over.
+        add(Math.min(start + L.length(o.slot), close - 5), 1, 'check', action.id, o.slot.start, action.name, 'Did you do it? Tap to record.', done);
       }
     }
 

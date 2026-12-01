@@ -221,8 +221,10 @@
       const [date, kind, ref] = id.replace(/^(snooze\|\d+\|)+/, '').split('|');
       if (!/^\d{4}-\d\d-\d\d$/.test(date)) return;
       T.freeze(T.ensure(state(), T.dateOf(now())), now());
+      // A reminder sent beforehand has nothing to record yet: just show the day.
+      if (kind === 'action' || kind === 'bed') { close(); ui.tab = 'today'; ui.date = null; return render(); }
       const action = state().actions[ref];
-      const title = kind === 'review' ? 'Daily review' : kind === 'bed' ? 'Bedtime soon' : action?.name || 'Reminder';
+      const title = kind === 'review' ? 'Daily review' : action?.name || 'Reminder';
       const message = h('div', { className: 'warn' });
       const later = btn('Snooze 15 min', () => snooze(id, title, 'Snoozed reminder.').then(close, () => { message.textContent = 'Could not snooze. Check that you are online.'; }));
       const skip = btn('Skip', close);
@@ -230,14 +232,14 @@
       const entry = state().log[date]?.entries?.[ref];
       let main;
       if (kind === 'review') main = [btn('Open the day', goToday, 'primary')];
-      else if (kind === 'bed') main = [btn('Going to bed', () => { const error = T.goToBed(state(), now()); if (error) { message.textContent = error; return; } close(); save(); }, 'primary')];
       else if (!action) main = [];
       else if (action.mode === 'number') main = [
         btn('+1', () => record(date, action, { value: (entry?.value || 0) + 1, at: now() }, String((entry?.value || 0) + 1)), 'primary'),
         btn('Enter', () => amount(date, action, entry))];
       else main = [
         btn('Done', () => record(date, action, { status: 'done' }, 'done'), 'primary'),
-        btn('Partial', () => amount(date, action, entry))];
+        btn('Partial', () => amount(date, action, entry)),
+        btn('No', () => record(date, action, { status: 'no' }, 'not done'))];
       open(title, action?.mode === 'number' && h('p', { textContent: `${entry?.value || 0} of ${action.target} ${action.unit || ''} so far` }),
         h('div', { className: 'row' }, main, later, skip), message);
     }

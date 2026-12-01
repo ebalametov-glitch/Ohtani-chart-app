@@ -27,9 +27,10 @@ test('gym, bedtime, reviews and water, within the limit and outside sleep', () =
   const list = R.day(make(), D);
   assert.equal(list.length, 8);
   assert.deepEqual(of(list, 'action').map(clock), ['19:30']);
+  assert.deepEqual(of(list, 'check').map(clock), ['22:00']);
   assert.deepEqual(of(list, 'bed').map(clock), ['22:30']);
   assert.deepEqual(of(list, 'review').map(clock), ['22:00', '22:45']); // moved clear of the gym
-  assert.equal(of(list, 'water').length, 4);
+  assert.equal(of(list, 'water').length, 3);
   assert.ok(list.every(r => T.minuteOf(r.when) >= 420 && T.minuteOf(r.when) < 1380));
   const all = R.day(make({ reminders: { limit: 20 } }), D);
   assert.equal(of(all, 'water').length, 10);
@@ -40,7 +41,7 @@ test('what is done is not reminded; paused days and the off switch are silent', 
   const state = make({ reminders: { limit: 20 } });
   state.log[D] = { entries: { g: { status: 'done' }, w: { value: 3 } } };
   const list = R.plan(state, T.at(D, 0)).filter(r => r.id.startsWith(D));
-  assert.equal(of(list, 'action').length, 0);
+  assert.equal(of(list, 'action').length + of(list, 'check').length, 0);
   assert.equal(of(list, 'water').length, 7);
   state.log[D].paused = true;
   assert.equal(R.plan(state, T.at(D, 0)).filter(r => r.id.startsWith(D)).length, 0);
