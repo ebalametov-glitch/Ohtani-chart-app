@@ -2,7 +2,7 @@
 
 ## Status
 
-Step 1 of 5 is built: weekly schedule, goals, grid and actions. Step 2 is partly built: check-ins, sleep, daily and weekly reviews, corrections and pause. Sync and sign-in code for Cloudflare (Workers and D1, with Cloudflare Access) is written; it works once the app is deployed and Access is set up.
+Step 1 of 5 is built: weekly schedule, goals, grid and actions. Step 2 is partly built: check-ins, sleep, daily and weekly reviews, corrections and pause. Sync and sign-in code for Cloudflare (Workers and D1, with Cloudflare Access) is written; it is being hosted on Cloudflare Pages (build output directory `app`, API in `functions/`); the D1 binding `DB` and the sign-in settings are made in the Cloudflare dashboard.
 
 - Run: open `app/index.html` in a browser. No install or build is needed.
 - Test: `npm test`

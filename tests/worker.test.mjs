@@ -57,3 +57,10 @@ test('stores data, rejects a stale write and a foreign page', async () => {
   assert.equal((await call('PUT', { baseVersion: 2, data }, jwt, env, 'https://evil.example')).status, 403);
   assert.equal((await call('PUT', { baseVersion: 2, data: { x: 1 } }, jwt)).status, 400);
 });
+
+test('the Pages entry uses the same sign-in check', async () => {
+  const { onRequest } = await import('../functions/api/state.js');
+  const request = headers => new Request('https://app.example/api/state', { headers });
+  assert.equal((await onRequest({ request: request({}), env })).status, 403);
+  assert.equal((await onRequest({ request: request({ 'cf-access-jwt-assertion': await token() }), env })).status, 200);
+});
