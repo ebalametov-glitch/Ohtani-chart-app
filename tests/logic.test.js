@@ -66,3 +66,10 @@ test('a damaged backup is rejected', () => {
   assert.ok(!L.validate({ version: 1 }));
   assert.ok(!L.validate({ ...L.empty(), goals: [{ areaIds: ['missing'] }] }));
 });
+
+test('schedule items get stable, distinct colours; the same name shares one', () => {
+  const L = require('../app/logic.js');
+  const item = (id, title, color) => ({ id, title, color, slots: [] });
+  const map = L.colors({ a: item('a', 'Gym'), b: item('b', 'Work', 0), c: item('c', 'gym '), d: item('d', 'Sleep') });
+  require('node:assert').deepEqual([map.a, map.b, map.c, map.d], [1, 0, 1, 2]);
+});

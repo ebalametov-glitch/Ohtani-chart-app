@@ -100,6 +100,7 @@
     const background = Object.values(state.items).filter(i => i.kind === 'background');
     const chipsFor = (date, day) => background.filter(i => (i.date ? i.date === date : !(i.skips || []).includes(date) && (!i.slots.length || i.slots.some(s => s.day === day))));
 
+    const color = L.colors(state.items);
     const column = day => {
       const date = dates[day];
       const bad = new Set(L.clashes(state, date).map(o => o.item.id + o.from));
@@ -113,11 +114,11 @@
         const clash = bad.has(o.item.id + o.from);
         col.append(h('button', {
           type: 'button',
-          className: ['block', o.item.type, o.item.kind, clash ? 'clash' : ''].join(' '),
+          className: ['block', 'c' + color[o.item.id], o.item.type, o.item.kind, clash ? 'clash' : ''].join(' '),
           style: `top:${o.from * 0.8}px;height:${Math.max(18, (o.to - o.from) * 0.8)}px`,
           title: (clash ? 'Clash. ' : '') + o.item.title,
           onclick: () => editItem(o.item, o.startDate, o.slot)
-        }, (o.item.actionId ? '◉ ' : '') + (clash ? '⚠ ' : '') + o.item.title, h('br'), L.toTime(o.slot.start) + '–' + L.toTime(o.slot.end)));
+        }, (o.item.actionId ? '◉ ' : '') + (clash ? '⚠ ' : '') + o.item.title, h('br'), ' ' + L.toTime(o.slot.start) + '–' + L.toTime(o.slot.end)));
       }
       return col;
     };
@@ -139,7 +140,7 @@
           h('small', { textContent: 'free ' + hours(L.freeMinutes(state, dates[i])) }),
           h('div', { className: 'chips' }, chipsFor(dates[i], i).map(item => {
             const s = item.slots.find(x => item.date || x.day === i);
-            return btn((s ? L.toTime(s.start) + ' ' : '') + item.title, () => editItem(item, dates[i], s));
+            return btn((s ? L.toTime(s.start) + ' ' : '') + item.title, () => editItem(item, dates[i], s), 'c' + color[item.id]);
           }))))),
       h('div', { className: 'scroll' },
         h('div', { className: 'week', style: '--days:' + shown.length },
@@ -164,6 +165,17 @@
       ...Object.values(state.actions).map(a => [a.id, 'Yes: ' + a.name])], draft.actionId || '');
     const allDay = check('All day, no set time (background items only)', allDayNow);
     const message = h('div', { className: 'warn' });
+    let picked = null; // null: keep or choose automatically
+    const current = isNew ? undefined : L.colors(state.items)[item.id];
+    const swatches = L.COLORS.map((name, n) => {
+      const el = btn(n === current ? '✓' : '', () => {
+        picked = n;
+        swatches.forEach(s => { s.textContent = s === el ? '✓' : ''; });
+      }, 'swatch c' + n);
+      el.title = name;
+      el.setAttribute('aria-label', name);
+      return el;
+    });
 
     // Slots at other times of the week are kept as they are.
     const others = isNew || draft.date ? [] : draft.slots.filter(s => !(s.start === first.start && s.end === first.end));
@@ -189,7 +201,13 @@
         state.actions[id] = { id, name: next.title, mode: 'check', successPct: 80, freq: next.slots.length ? 'schedule' : 'daily' };
       } else if (track.value) next.actionId = track.value;
       else delete next.actionId;
+      if (picked !== null) next.color = picked;
       state.items[next.id] = next;
+      // The same name shares one colour; every item then keeps its colour when others are deleted.
+      if (picked !== null) for (const other of Object.values(state.items))
+        if (other.title.trim().toLowerCase() === next.title.toLowerCase()) other.color = picked;
+      const color = L.colors(state.items);
+      for (const other of Object.values(state.items)) other.color = color[other.id];
     }
 
     function trySave() {
@@ -234,7 +252,9 @@
     }
 
     open(isNew ? 'New item' : 'Edit item',
-      field('Name', title), field('How it behaves', kind), field('Type', type),
+      field('Name', title),
+      h('div', { className: 'muted', textContent: isNew ? 'Colour (automatic if you do not pick one)' : 'Colour (applies to all items with this name)' }),
+      h('div', { className: 'row' }, swatches), field('How it behaves', kind), field('Type', type),
       h('div', { className: 'row' }, field('Start', start), field('End', end)),
       h('div', {}, days.map(d => d.el)),
       h('p', { className: 'muted', textContent: 'An end earlier than the start runs past midnight.' }),

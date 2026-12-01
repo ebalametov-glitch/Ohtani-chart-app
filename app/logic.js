@@ -148,7 +148,20 @@
       Object.values(data.items).every(i => Array.isArray(i.slots) && i.slots.every(slotOk));
   }
 
-  const api = { DAY, STEP, LIMIT_PER_DAY, empty, uid, toMin, toTime, addDays, weekday, monday, length, blocking,
+  const COLORS = ['Blue', 'Green', 'Orange', 'Purple', 'Teal', 'Pink', 'Yellow', 'Brown', 'Sky', 'Lime'];
+  // Schedule colour of each item: its own, else that of the same name, else the least used one.
+  function colors(items) {
+    const key = i => i.title.trim().toLowerCase();
+    const used = COLORS.map(() => 0), named = {}, out = {};
+    const take = (item, n) => { out[item.id] = n; used[n]++; if (named[key(item)] === undefined) named[key(item)] = n; };
+    const all = Object.values(items);
+    for (const item of all) if (COLORS[item.color]) take(item, item.color);
+    for (const item of all) if (out[item.id] === undefined)
+      take(item, named[key(item)] !== undefined ? named[key(item)] : used.indexOf(Math.min(...used)));
+    return out;
+  }
+
+  const api = { COLORS, colors, DAY, STEP, LIMIT_PER_DAY, empty, uid, toMin, toTime, addDays, weekday, monday, length, blocking,
     occurrences, clashes, conflicts, nearestFree, freeSlots, freeMinutes, actionsOn, areaGoals, actionGoals,
     deleteAction, validate };
   if (typeof module !== 'undefined') module.exports = api; else root.Logic = api;

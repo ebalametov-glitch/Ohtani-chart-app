@@ -88,3 +88,19 @@ h3 { font-size:15px; margin:16px 0 8px; }
   nav, .noprint { display:none !important; }
   .card { break-inside:avoid; }
 }
+
+/* Schedule colours */
+.c0 { --c:#2f6fed; }
+.c1 { --c:#2e9e4f; }
+.c2 { --c:#ef7d00; }
+.c3 { --c:#8e4ec6; }
+.c4 { --c:#00998f; }
+.c5 { --c:#d6409f; }
+.c6 { --c:#d9a400; }
+.c7 { --c:#9a6b4f; }
+.c8 { --c:#2aa9e0; }
+.c9 { --c:#7fa800; }
+.block[class*=" c"], .chips button[class] { background:color-mix(in srgb, var(--c) 28%, var(--card)); border-color:var(--c); }
+.block[class*=" c"] { border-left-width:4px; }
+.block.clash[class] { border-color:var(--bad); }
+button.swatch { width:34px; height:34px; padding:0; background:var(--c); border-color:var(--c); color:#fff; font-weight:700; }
