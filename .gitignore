@@ -1,0 +1,12 @@
+# Personal data and secrets never go into the repository
+*backup*.json
+*.export.json
+data/
+exports/
+.env
+.env.*
+*.key
+*.pem
+config.local.js
+.DS_Store
+node_modules/

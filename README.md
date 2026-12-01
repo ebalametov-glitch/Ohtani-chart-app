@@ -1,10 +1,20 @@
-# Ohtani chart app: specification
+# Ohtani chart app
+
+## Status
+
+Step 1 of 5 is built: weekly schedule, goals, grid and actions. Data stays in one browser on one device; sync and sign-in come with step 2.
+
+- Run: open `app/index.html` in a browser. No install or build is needed.
+- Test: `node --test tests/*.test.js`
+- Never commit real goals, schedules, backups or keys. `.gitignore` blocks the usual file names; check each commit as well.
+
+# Specification
 
 2026-12-01
 
 ## Purpose and platform
 
-A personal goal-tracking app based on the Ohtani chart, for one user, on PC and iPhone. Nothing is built until this specification is approved.
+A personal goal-tracking app based on the Ohtani chart, for one user, on PC and iPhone. The specification was approved on 2026-12-01.
 
 - One web app, added to the iPhone home screen and used in the PC browser.
 - Supabase stores the data, handles sign-in, syncs devices and sends notifications.
