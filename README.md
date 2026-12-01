@@ -1,0 +1,104 @@
+# Ohtani chart app: specification
+
+2026-12-01
+
+## Purpose and platform
+
+A personal goal-tracking app based on the Ohtani chart, for one user, on PC and iPhone. Nothing is built until this specification is approved.
+
+- One web app, added to the iPhone home screen and used in the PC browser.
+- Supabase stores the data, handles sign-in, syncs devices and sends notifications.
+- No AI API key. Claude connects to the data through the Supabase connector.
+- Reminders and app text are in English.
+- A separate Supabase project is used only for this app, because the connector can have broad database access.
+
+## Goals, grid, actions and schedule
+
+**Goals and grid**
+
+- 2–3 goals, each with its own selectable grid: 1 goal, 8 areas, up to 8 actions per area. Empty cells are allowed.
+- Areas and actions are shared between goals. A shared action is ticked once, counts for every linked goal and is marked as linked.
+- On a phone, one 3×3 block is shown at a time.
+
+**Actions**
+
+- Results are yes, no or partial. Partial records a number against a target, such as 5 of 8 glasses.
+- Each action has its own success target, such as 80%. Weekly actions are judged by week.
+- A warning appears when one day holds too many actions (suggested limit: 10).
+
+**Weekly schedule**
+
+- A 30-minute grid like the attached timetable, mostly the same every week, with one-off changes for particular dates.
+- Any schedule item, such as gym, can also be marked as an action. It is entered once, linked to its goals and areas, and tracked from its scheduled slots.
+- Fixed items (work, gym) cannot overlap. Flexible items are offered free slots. Background items (water) can overlap anything.
+- Travel and rest are blocks too. A clash shows red with the nearest free slot.
+- Free time is calculated per day and week.
+
+## Check-ins, reviews, sleep and reminders
+
+**Daily review (about 2 minutes)**
+
+1. Opens 90 minutes before planned bedtime, or at the nearest free slot.
+2. If not done, one reminder follows 45 minutes later.
+3. Closes at planned bedtime. Unticked actions become missed; mood and notes stay blank.
+4. Actions scheduled after the review can still be ticked until bedtime.
+
+Inputs: open actions, mood and energy (1–5), why missed, what went well, how you feel and one improvement. Tap choices plus optional text or dictation. Miss reasons include time, forgot, health and blocked.
+
+**Corrections:** allowed for 24 hours after closing, with a required reason, and marked in the history. After that the day is locked.
+
+**Pause:** illness or travel days do not count as missed.
+
+**Weekly review:** required inputs are biggest win, main obstacle, next week's focus and overall rating. It gets one reminder, then closes.
+
+**Sleep**
+
+- Planned times come from the schedule. Actual times are recorded with Going to bed and I'm awake, and can be corrected under the rule above.
+- Reports show hours slept, bedtime delay and consistency.
+
+**Reminders**
+
+- Sent to the iPhone (iOS 16.4 or later) by Supabase, with Done, Partial, Snooze and Skip available.
+- Examples: 30 minutes before gym; water spread across waking hours and shifted if you drink late.
+- Quiet hours and a daily limit apply.
+
+## Reports and AI
+
+**Progress report:** each goal has its own report, with a section per area and a row per action.
+
+- Daily squares or circles run from the start date to today plus 7 days.
+- States: done, partial, missed, not scheduled, upcoming (faded).
+- Upcoming days are highlighted where an action is below target, showing what is needed to recover.
+
+**Also included**
+
+- The 9×9 grid coloured by progress.
+- The 5 actions furthest below target.
+- A Pareto chart of miss reasons.
+- Monthly export to PDF or Excel.
+
+**AI through Claude scheduled tasks**
+
+- Daily: reads your entries overnight and leaves a short note and any suggestions.
+- Weekly: after your weekly inputs, adds a short summary of progress and daily notes.
+- Patterns, such as sleep against gym attendance, appear only once there is enough data.
+- Reminder changes are suggestions only: Accept, Edit or Reject.
+
+Scheduled tasks need a paid Claude plan and use its usage limits.
+
+## Build order
+
+1. Schedule, goals, grid and actions.
+2. Check-ins, sleep, daily and weekly reviews, sync.
+3. Progress reports.
+4. Reminders.
+5. Claude daily and weekly analysis.
+
+Later option: an iPhone Shortcut that sends Health sleep data automatically.
+
+**Confirmed rules**
+
+- The weekly review opens on Sunday, 90 minutes before bedtime. Its reminder and closing time work the same way as the daily one.
+- If the weekly review is missed, the weekly report still shows the figures, marked "Review missed".
+- The 24-hour correction window also applies to the weekly review.
+- Sign-in replaces the separate PIN discussed earlier.
