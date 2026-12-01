@@ -10,7 +10,7 @@
   const today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
   let state = load();
-  const ui = { tab: 'schedule', week: L.monday(today), day: L.weekday(today), goal: 0, zoom: 4, scroll: 12 * 24 };
+  const ui = { tab: 'today', date: null, week: L.monday(today), day: L.weekday(today), goal: 0, zoom: 4, scroll: 12 * 24 };
 
   function load() {
     try {
@@ -21,8 +21,7 @@
   }
   let saveFailed = false;
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; }
-    catch (e) { saveFailed = true; }
+    persist();
     render();
   }
 
@@ -58,12 +57,21 @@
     open('Please confirm', h('p', { textContent: question }), btn('Yes, do it', () => { dialog.close(); yes(); }, 'danger'));
   }
 
+  const screens = TrackingScreens({
+    h, btn, field, input, select, open, save, ui, state: () => state, render: () => render(), close: () => dialog.close()
+  });
+  function persist() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; }
+    catch (e) { saveFailed = true; }
+  }
+
   function render() {
-    document.getElementById('tabs').replaceChildren(...[['schedule', 'Schedule'], ['grid', 'Grid'], ['actions', 'Actions'], ['data', 'Backup']]
-      .map(([id, name]) => btn(name, () => { ui.tab = id; render(); }, ui.tab === id ? 'on' : '')));
+    if (screens.refresh()) persist(); // record what was due on days that have just closed
+    document.getElementById('tabs').replaceChildren(...[['today', 'Today'], ['history', 'History'], ['schedule', 'Schedule'], ['grid', 'Grid'], ['actions', 'Actions'], ['data', 'Backup']]
+      .map(([id, name]) => btn(name, () => { ui.tab = id; ui.date = null; render(); }, ui.tab === id ? 'on' : '')));
     view.replaceChildren(...[
       saveFailed && h('p', { className: 'warn', textContent: 'This browser could not save. Copy a backup before closing.' }),
-      ...{ schedule, grid, actions, data }[ui.tab]()
+      ...{ today: screens.today, history: screens.history, schedule, grid, actions, data }[ui.tab]()
     ].filter(Boolean));
     const scroller = view.querySelector('.scroll');
     if (scroller) { scroller.scrollTop = ui.scroll; scroller.onscroll = () => { ui.scroll = scroller.scrollTop; }; }
@@ -390,5 +398,9 @@
   }
 
   narrow.addEventListener('change', render);
+  // Opening, closing and reminders on screen follow the clock.
+  const tick = () => { if (!dialog.open && (ui.tab === 'today' || ui.tab === 'history')) render(); };
+  setInterval(tick, 60000);
+  document.addEventListener('visibilitychange', tick);
   render();
 })();

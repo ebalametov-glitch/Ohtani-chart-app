@@ -2,7 +2,7 @@
 
 ## Status
 
-Step 1 of 5 is built: weekly schedule, goals, grid and actions. Data stays in one browser on one device; sync and sign-in come with step 2.
+Step 1 of 5 is built: weekly schedule, goals, grid and actions. Step 2 is partly built: check-ins, sleep, daily and weekly reviews, corrections and pause. Sync and sign-in are not built yet, so data stays in one browser on one device.
 
 - Run: open `app/index.html` in a browser. No install or build is needed.
 - Test: `node --test tests/*.test.js`
