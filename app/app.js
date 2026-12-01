@@ -22,6 +22,7 @@
   let saveFailed = false;
   function save() {
     persist();
+    sync.soon();
     render();
   }
 
@@ -60,16 +61,20 @@
   const screens = TrackingScreens({
     h, btn, field, input, select, open, save, ui, state: () => state, render: () => render(), close: () => dialog.close()
   });
+  let syncStatus = '';
+  let sync = { soon() {} };
   function persist() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; }
     catch (e) { saveFailed = true; }
   }
 
   function render() {
-    if (screens.refresh()) persist(); // record what was due on days that have just closed
+    if (screens.refresh()) { persist(); sync.soon(); } // record what was due on days that have just closed
     document.getElementById('tabs').replaceChildren(...[['today', 'Today'], ['history', 'History'], ['schedule', 'Schedule'], ['grid', 'Grid'], ['actions', 'Actions'], ['data', 'Backup']]
       .map(([id, name]) => btn(name, () => { ui.tab = id; ui.date = null; render(); }, ui.tab === id ? 'on' : '')));
     view.replaceChildren(...[
+      syncStatus === 'signin' && h('p', { className: 'warn' }, 'Sign-in expired. Changes are kept on this device. ', btn('Sign in again', () => location.reload())),
+      (syncStatus === 'error' || syncStatus === 'offline') && h('p', { className: 'muted', textContent: (syncStatus === 'offline' ? 'Offline.' : 'Could not sync.') + ' Changes are kept on this device and will sync later.' }),
       saveFailed && h('p', { className: 'warn', textContent: 'This browser could not save. Copy a backup before closing.' }),
       ...{ today: screens.today, history: screens.history, schedule, grid, actions, data }[ui.tab]()
     ].filter(Boolean));
@@ -384,7 +389,7 @@
       confirmThen('Replace everything on this device with the backup?', () => { state = parsed; save(); });
     }
     return [
-      h('p', { textContent: 'Data is stored only in this browser on this device. PC and iPhone do not sync until step 2.' }),
+      h('p', { textContent: syncStatus === 'ok' ? 'Synced with your Cloudflare database. A change or erase here reaches your other devices too.' : 'Data is stored in this browser on this device and is not syncing right now.' }),
       h('div', { className: 'card' }, h('strong', { textContent: 'Export' }), box,
         h('div', { className: 'row' },
           btn('Copy', () => { box.select(); navigator.clipboard.writeText(text).then(() => { message.textContent = 'Copied.'; }, () => { message.textContent = 'Press and hold the text to copy it.'; }); }),
@@ -393,10 +398,16 @@
         h('div', { className: 'row' }, btn('Import pasted text', () => restore(incoming.value)),
           h('input', { type: 'file', accept: '.json,application/json', onchange: e => e.target.files[0] && e.target.files[0].text().then(restore) }))),
       message,
-      btn('Erase all data', () => confirmThen('Erase all goals, actions and the schedule on this device? This cannot be undone.', () => { state = L.empty(); save(); }), 'danger')
+      btn('Erase all data', () => confirmThen('Erase all goals, actions, the schedule and history? If this device syncs, they are erased everywhere. This cannot be undone.', () => { state = L.empty(); save(); }), 'danger')
     ];
   }
 
+  sync = Sync({
+    getState: () => state,
+    setState: next => { state = next; persist(); render(); },
+    busy: () => dialog.open,
+    onStatus: status => { if (status !== syncStatus) { syncStatus = status; if (!dialog.open) render(); } }
+  });
   narrow.addEventListener('change', render);
   // Opening, closing and reminders on screen follow the clock.
   const tick = () => { if (!dialog.open && (ui.tab === 'today' || ui.tab === 'history')) render(); };

@@ -2,10 +2,10 @@
 
 ## Status
 
-Step 1 of 5 is built: weekly schedule, goals, grid and actions. Step 2 is partly built: check-ins, sleep, daily and weekly reviews, corrections and pause. Sync and sign-in are not built yet, so data stays in one browser on one device.
+Step 1 of 5 is built: weekly schedule, goals, grid and actions. Step 2 is partly built: check-ins, sleep, daily and weekly reviews, corrections and pause. Sync and sign-in code for Cloudflare (Workers and D1, with Cloudflare Access) is written; it works once the app is deployed and Access is set up.
 
 - Run: open `app/index.html` in a browser. No install or build is needed.
-- Test: `node --test tests/*.test.js`
+- Test: `npm test`
 - Never commit real goals, schedules, backups or keys. `.gitignore` blocks the usual file names; check each commit as well.
 
 # Specification
@@ -17,10 +17,10 @@ Step 1 of 5 is built: weekly schedule, goals, grid and actions. Step 2 is partly
 A personal goal-tracking app based on the Ohtani chart, for one user, on PC and iPhone. The specification was approved on 2026-12-01.
 
 - One web app, added to the iPhone home screen and used in the PC browser.
-- Supabase stores the data, handles sign-in, syncs devices and sends notifications.
-- No AI API key. Claude connects to the data through the Supabase connector.
+- Cloudflare hosts the app, stores the data in D1, syncs devices and sends notifications. Cloudflare Access handles sign-in.
+- No AI API key. Claude connects to the data through the Cloudflare connector.
 - Reminders and app text are in English.
-- A separate Supabase project is used only for this app, because the connector can have broad database access.
+- A separate D1 database is used only for this app. The connector can have broad access to the Cloudflare account.
 
 ## Goals, grid, actions and schedule
 
@@ -68,7 +68,7 @@ Inputs: open actions, mood and energy (1–5), why missed, what went well, how y
 
 **Reminders**
 
-- Sent to the iPhone (iOS 16.4 or later) by Supabase, with Done, Partial, Snooze and Skip available.
+- Sent to the iPhone (iOS 16.4 or later) by Cloudflare, with Done, Partial, Snooze and Skip available.
 - Examples: 30 minutes before gym; water spread across waking hours and shifted if you drink late.
 - Quiet hours and a daily limit apply.
 

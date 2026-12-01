@@ -58,6 +58,7 @@
   // Keep what was due on each finished day, so later schedule edits do not rewrite history.
   function freeze(state, now) {
     let changed = false;
+    if (!Object.keys(state.actions).length) return changed; // nothing to record yet
     for (let d = state.since; closeAt(state, d) <= now; d = L.addDays(d, 1)) {
       if (state.log[d]?.due) continue;
       const close = closeAt(state, d);
