@@ -10,7 +10,7 @@
   const today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
   let state = load();
-  const ui = { tab: 'today', date: null, week: L.monday(today), day: L.weekday(today), goal: 0, zoom: 4, scroll: 12 * 24 };
+  const ui = { tab: 'today', date: null, report: 0, month: null, week: L.monday(today), day: L.weekday(today), goal: 0, zoom: 4, scroll: 12 * 24 };
 
   function load() {
     try {
@@ -61,6 +61,7 @@
   const screens = TrackingScreens({
     h, btn, field, input, select, open, save, ui, state: () => state, render: () => render(), close: () => dialog.close()
   });
+  const reports = ReportScreens({ h, btn, field, select, ui, state: () => state, render: () => render() });
   let syncStatus = '';
   let sync = { soon() {} };
   function persist() {
@@ -70,13 +71,13 @@
 
   function render() {
     if (screens.refresh()) { persist(); sync.soon(); } // record what was due on days that have just closed
-    document.getElementById('tabs').replaceChildren(...[['today', 'Today'], ['history', 'History'], ['schedule', 'Schedule'], ['grid', 'Grid'], ['actions', 'Actions'], ['data', 'Backup']]
-      .map(([id, name]) => btn(name, () => { ui.tab = id; ui.date = null; render(); }, ui.tab === id ? 'on' : '')));
+    document.getElementById('tabs').replaceChildren(...[['today', 'Today'], ['history', 'History'], ['progress', 'Progress'], ['schedule', 'Schedule'], ['grid', 'Grid'], ['actions', 'Actions'], ['data', 'Backup']]
+      .map(([id, name]) => btn(name, () => { ui.tab = id; ui.date = null; ui.month = null; render(); }, ui.tab === id ? 'on' : '')));
     view.replaceChildren(...[
       syncStatus === 'signin' && h('p', { className: 'warn' }, 'Sign-in expired. Changes are kept on this device. ', btn('Sign in again', () => location.reload())),
       (syncStatus === 'error' || syncStatus === 'offline') && h('p', { className: 'muted', textContent: (syncStatus === 'offline' ? 'Offline.' : 'Could not sync.') + ' Changes are kept on this device and will sync later.' }),
       saveFailed && h('p', { className: 'warn', textContent: 'This browser could not save. Copy a backup before closing.' }),
-      ...{ today: screens.today, history: screens.history, schedule, grid, actions, data }[ui.tab]()
+      ...{ today: screens.today, history: screens.history, progress: reports.progress, schedule, grid, actions, data }[ui.tab]()
     ].filter(Boolean));
     const scroller = view.querySelector('.scroll');
     if (scroller) { scroller.scrollTop = ui.scroll; scroller.onscroll = () => { ui.scroll = scroller.scrollTop; }; }
@@ -352,7 +353,8 @@
         if (!name.value.trim()) { message.textContent = 'Give the action a name.'; return; }
         if (mode.value === 'number' && !(+target.value > 0)) { message.textContent = 'Enter a target above zero.'; return; }
         state.actions[a.id] = { id: a.id, name: name.value.trim(), mode: mode.value, target: +target.value || undefined, unit: unit.value.trim(),
-          freq: freq.value, perWeek: Math.min(7, Math.max(1, +perWeek.value || 1)), successPct: Math.min(100, Math.max(1, +pct.value || 80)) };
+          freq: freq.value, perWeek: Math.min(7, Math.max(1, +perWeek.value || 1)), successPct: Math.min(100, Math.max(1, +pct.value || 80)),
+          created: action ? action.created : today }; // days before this are not counted as missed
         if (created) created(a.id); else { dialog.close(); save(); }
       }, 'primary'),
       unlink && btn('Remove from this area', () => { unlink(); dialog.close(); save(); }),

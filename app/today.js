@@ -199,7 +199,7 @@
       for (let d = current; d >= state().since && days.length < 31; d = L.addDays(d, -1)) days.push(d);
       const weeks = [...new Set(days.map(L.monday))];
       return [
-        h('p', { className: 'muted', textContent: 'Last 31 days. Tap a day to open it. Charts and reports come in step 3.' }),
+        h('p', { className: 'muted', textContent: 'Last 31 days. Tap a day to open it. Charts are under Progress.' }),
         ...weeks.map(weeklyCard),
         ...days.map(d => {
           const log = state().log[d] || {}, list = T.due(state(), d), s = T.sleepSummary(state(), d);
