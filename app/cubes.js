@@ -33,7 +33,7 @@
     world.className = 'world';
     scene.append(world);
     const half = S / 2, many = positions.length > 1;
-    const cubes = [];
+    const cubes = [], edges = [], goal = [], areaOf = {}, hubOf = {}, actionsOf = {};
 
     positions.forEach((position, b) => {
       const cells = [...blocks[b].children], main = position === 4;
@@ -51,23 +51,52 @@
           face(`rotateX(90deg) translateZ(${half}px)`), face(`rotateX(-90deg) translateZ(${half}px)`));
         world.append(el);
         const self = i === 4 ? (main ? drift(0.02 * P, 0.2) : null) : drift(main ? 0.13 * P : 0.12 * P, main ? 0.35 : 0.4);
-        cubes.push({
+        const node = {
           el, kind, base: [ox + (i % 3 - 1) * P, oy + (Math.floor(i / 3) - 1) * P, 0],
           own: self, hub: !main && i !== 4 ? hub : null, centre: !main && i === 4 ? hub : null,
-          next: rand(4000, 36000), roll: null
-        });
+          next: rand(4000, 36000), roll: null, links: []
+        };
+        cubes.push(node);
+        if (kind === 'goal') goal.push(node);
+        else if (main) areaOf[i] = node;
+        else if (i === 4) hubOf[position] = node;
+        else (actionsOf[position] = actionsOf[position] || []).push(node);
       });
     });
 
+    // Invisible links: goal - areas (short), area - its cluster's area cube (long), area cube - actions (short).
+    const link = (a, b, delay) => { if (a && b && a.kind !== 'empty' && b.kind !== 'empty') { a.links.push([b, delay]); b.links.push([a, delay]); } };
+    goal.forEach(g => Object.values(areaOf).forEach(a => link(g, a, 260)));
+    Object.keys(areaOf).forEach(i => link(areaOf[i], hubOf[i], 720));
+    Object.keys(hubOf).forEach(i => (actionsOf[i] || []).forEach(a => link(hubOf[i], a, 300)));
+
+    // Now and then an impulse runs along the links, lighting cubes one after another.
+    const flash = node => { node.el.classList.add('pulse'); setTimeout(() => node.el.classList.remove('pulse'), 650); };
+    function impulse() {
+      const live = cubes.filter(c => c.links.length);
+      if (!scene.isConnected || !live.length) return;
+      const seen = new Set(), run = (node, wait, depth) => {
+        seen.add(node);
+        setTimeout(() => { if (scene.isConnected) flash(node); }, wait);
+        if (depth >= 4) return;
+        node.links.filter(([n]) => !seen.has(n)).sort(() => Math.random() - 0.5).slice(0, depth === 0 ? 2 : 1)
+          .forEach(([n, d]) => run(n, wait + d, depth + 1));
+      };
+      run(Math.random() < 0.4 && goal[0] ? goal[0] : live[Math.floor(Math.random() * live.length)], 0, 0);
+    }
+    const pulses = setInterval(() => { if (!scene.isConnected) clearInterval(pulses); else if (!reduced.matches && !document.hidden) impulse(); }, 2600);
+
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const worldSize = many ? 3 * CLUSTER + 2 * GAP + 0.9 * P : CLUSTER + 0.5 * P;
-    let tiltX = 34, tiltY = 0, last = 0;
+    // The whole board sways on its own; the mouse (or a finger drag) steers it, then it eases back.
+    let last = 0, aimX = 0, aimY = 0, steerX = 0, steerY = 0, drag = null;
     scene.onpointermove = e => {
-      if (e.pointerType === 'touch') return;
       const box = scene.getBoundingClientRect();
-      tiltY = ((e.clientX - box.left) / box.width - 0.5) * 30;
-      tiltX = 34 - ((e.clientY - box.top) / box.height - 0.5) * 16;
+      if (e.pointerType !== 'touch') { aimY = ((e.clientX - box.left) / box.width - 0.5) * 50; aimX = -((e.clientY - box.top) / box.height - 0.5) * 24; }
+      else if (drag) { aimY = Math.max(-40, Math.min(40, drag.y + (e.clientX - drag.x) * 0.25)); }
     };
+    scene.onpointerdown = e => { if (e.pointerType === 'touch') drag = { x: e.clientX, y: aimY }; };
+    scene.onpointerup = scene.onpointercancel = scene.onpointerleave = () => { drag = null; aimX = aimY = 0; };
 
     function frame(now) {
       if (!scene.isConnected && last) return; // the screen changed: stop
@@ -75,7 +104,10 @@
       const t = reduced.matches ? 0 : now / 1000, width = scene.clientWidth || 600;
       const k = Math.min(1.1, 0.78 * width / worldSize);
       scene.style.height = Math.round(worldSize * k * (many ? 1.08 : 1.05)) + 'px';
-      world.style.transform = `scale(${k}) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`;
+      steerX += (aimX - steerX) * 0.06;
+      steerY += (aimY - steerY) * 0.06;
+      const swayX = reduced.matches ? 0 : 5 * Math.sin(t * 0.21), swayY = reduced.matches ? 0 : 11 * Math.sin(t * 0.13) + 4 * Math.sin(t * 0.37 + 1);
+      world.style.transform = `scale(${k}) rotateX(${36 + swayX + steerX}deg) rotateY(${swayY + steerY}deg)`;
       for (const c of cubes) {
         const a = c.own ? c.own(t, 1) : [0, 0, 0], h = c.hub ? c.hub(t, 1) : c.centre ? c.centre(t, 1) : [0, 0, 0];
         let turn = '';
