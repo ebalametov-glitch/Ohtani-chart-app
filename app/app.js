@@ -10,7 +10,7 @@
   const today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
   let state = load();
-  const ui = { tab: 'today', date: null, report: 0, month: null, week: L.monday(today), day: L.weekday(today), goal: 0, zoom: 4, scroll: 12 * 24 };
+  const ui = { tab: 'today', date: null, report: 0, month: null, week: L.monday(today), day: L.weekday(today), goal: 0, zoom: 4, view3d: (() => { try { return localStorage.getItem('goal-chart-3d') === '1'; } catch (e) { return false; } })(), scroll: 12 * 24 };
 
   function load() {
     try {
@@ -299,14 +299,30 @@
       return h('div', { className: 'block3' }, kids);
     };
 
+    // Mouse movement tilts the 3D view; on a phone it sways by itself.
+    const tilt = e => {
+      if (e.pointerType === 'touch') return;
+      const box = e.currentTarget.getBoundingClientRect(), chart = e.currentTarget.firstChild;
+      chart.style.setProperty('--ry', ((e.clientX - box.left) / box.width - 0.5) * 36 + 'deg');
+      chart.style.setProperty('--rx', 42 - ((e.clientY - box.top) / box.height - 0.5) * 24 + 'deg');
+      chart.classList.add('steer');
+    };
+    const level = h('div', { className: narrow.matches ? 'chart single' + (ui.view3d ? ' d3' : '') : 'chart' + (ui.view3d ? ' d3' : '') },
+      narrow.matches ? block(ui.zoom) : Array.from({ length: 9 }, (_, i) => block(i)));
+    const flip = () => {
+      ui.view3d = !ui.view3d;
+      try { localStorage.setItem('goal-chart-3d', ui.view3d ? '1' : '0'); } catch (e) { /* the choice is kept until the page closes */ }
+      render();
+    };
+
     return [
       h('div', { className: 'row' },
         state.goals.map((g, i) => btn(g.name, () => { ui.goal = i; ui.zoom = 4; render(); }, i === ui.goal ? 'on' : '')),
-        state.goals.length < 3 && btn('+ Goal', () => editGoal(null))),
+        state.goals.length < 3 && btn('+ Goal', () => editGoal(null)),
+        btn(ui.view3d ? 'View: 3D' : 'View: flat', flip)),
       loadWarning(),
       narrow.matches && ui.zoom !== 4 && h('div', { className: 'row' }, btn('‹ Back to goal', () => { ui.zoom = 4; render(); })),
-      h('div', { className: narrow.matches ? 'chart single' : 'chart' },
-        narrow.matches ? block(ui.zoom) : Array.from({ length: 9 }, (_, i) => block(i))),
+      ui.view3d ? h('div', { className: 'stage', onpointermove: tilt, onpointerleave: e => e.currentTarget.firstChild.classList.remove('steer') }, level) : level,
       h('p', { className: 'muted', textContent: '🔗 = shared with another goal. Tap a cell to edit it.' + (narrow.matches ? ' Tap an area to open its actions.' : '') })
     ];
   }
