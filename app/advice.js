@@ -31,11 +31,21 @@
       open('Reject suggestion', field('Reason', note), btn('Reject', () => decide(item, 'rejected', note.value.trim()), 'danger'));
     }
 
+    // A new Claude chat with the request filled in. The analysis steps live in the saved skill, so the message stays short.
+    const ask = kind => 'Run my Goal Chart ' + kind + ' analysis (use the goal-chart-analysis skill).';
+    function run(kind) {
+      const text = ask(kind);
+      if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+      window.open('https://claude.ai/new?q=' + encodeURIComponent(text), '_blank', 'noopener');
+    }
+
     function screen() {
       if (items === null && !loading) load();
       const fresh = (items || []).filter(i => i.status === 'new'), past = (items || []).filter(i => i.status !== 'new');
       return [
-        h('p', { className: 'muted', textContent: 'Claude writes daily and weekly suggestions here. They only advise; nothing changes unless you change it yourself.' }),
+        h('p', { className: 'muted', textContent: 'Claude's suggestions appear here after you run an analysis. They only advise; nothing changes unless you change it yourself.' }),
+        h('div', { className: 'row' }, btn('Run daily analysis with Claude', () => run('daily'), 'primary'), btn('Run weekly analysis', () => run('weekly'))),
+        h('p', { className: 'muted', textContent: 'Opens a Claude chat; press send. The request is also copied, in case it does not fill in. Then tap Refresh here.' }),
         error && h('p', { className: 'warn', textContent: error }),
         items === null && !error && h('p', { className: 'muted', textContent: 'Loading…' }),
         items && !fresh.length && h('p', { textContent: 'No new suggestions.' }),

@@ -29,8 +29,9 @@ test('gym, bedtime, reviews and water, within the limit and outside sleep', () =
   assert.deepEqual(of(list, 'action').map(clock), ['19:30']);
   assert.deepEqual(of(list, 'check').map(clock), ['22:00']);
   assert.deepEqual(of(list, 'bed').map(clock), ['22:30']);
+  assert.deepEqual(of(list, 'analyze').map(clock), ['21:00']);
   assert.deepEqual(of(list, 'review').map(clock), ['22:00', '22:45']); // moved clear of the gym
-  assert.equal(of(list, 'water').length, 3);
+  assert.equal(of(list, 'water').length, 2);
   assert.ok(list.every(r => T.minuteOf(r.when) >= 420 && T.minuteOf(r.when) < 1380));
   const all = R.day(make({ reminders: { limit: 20 } }), D);
   assert.equal(of(all, 'water').length, 10);

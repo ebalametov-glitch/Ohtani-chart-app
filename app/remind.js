@@ -54,6 +54,10 @@
       add(opens + FOLLOW_UP, 0, 'review', '', 2, title, 'Last reminder. It closes at ' + L.toTime(T.minuteOf(close)) + '.', daily && weekly);
     }
 
+    // Time to ask Claude: every evening, and Monday morning for the week just ended (the Advice tab has the button).
+    add(T.at(date, 21 * 60), 1, 'analyze', 'daily', 1, 'Claude analysis', 'Tap, then press Run with Claude.', false);
+    if (L.weekday(date) === 0) add(T.at(date, 8 * 60 + 30), 1, 'analyze', 'weekly', 1, 'Weekly Claude analysis', 'Tap, then press Run with Claude.', false);
+
     const covered = new Set(); // actions with their own times in the schedule
     for (const o of L.occurrences(state, date).filter(o => o.startDate === date && o.item.type !== 'sleep')) {
       const action = state.actions[o.item.actionId], start = T.at(date, o.slot.start);

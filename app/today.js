@@ -222,6 +222,7 @@
       if (!/^\d{4}-\d\d-\d\d$/.test(date)) return;
       T.freeze(T.ensure(state(), T.dateOf(now())), now());
       // A reminder sent beforehand has nothing to record yet: just show the day.
+      if (kind === 'analyze') { close(); ui.tab = 'advice'; return render(); }
       if (kind === 'action' || kind === 'bed') { close(); ui.tab = 'today'; ui.date = null; return render(); }
       const action = state().actions[ref];
       const title = kind === 'review' ? 'Daily review' : action?.name || 'Reminder';
