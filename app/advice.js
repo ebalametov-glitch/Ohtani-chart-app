@@ -43,7 +43,7 @@
       if (items === null && !loading) load();
       const fresh = (items || []).filter(i => i.status === 'new'), past = (items || []).filter(i => i.status !== 'new');
       return [
-        h('p', { className: 'muted', textContent: 'Claude's suggestions appear here after you run an analysis. They only advise; nothing changes unless you change it yourself.' }),
+        h('p', { className: 'muted', textContent: "Claude's suggestions appear here after you run an analysis. They only advise; nothing changes unless you change it yourself." }),
         h('div', { className: 'row' }, btn('Run daily analysis with Claude', () => run('daily'), 'primary'), btn('Run weekly analysis', () => run('weekly'))),
         h('p', { className: 'muted', textContent: 'Opens a Claude chat; press send. The request is also copied, in case it does not fill in. Then tap Refresh here.' }),
         error && h('p', { className: 'warn', textContent: error }),
