@@ -54,7 +54,7 @@
         cubes.push({
           el, kind, base: [ox + (i % 3 - 1) * P, oy + (Math.floor(i / 3) - 1) * P, 0],
           own: self, hub: !main && i !== 4 ? hub : null, centre: !main && i === 4 ? hub : null,
-          next: rand(3000, 14000), roll: null
+          next: rand(4000, 36000), roll: null
         });
       });
     });
@@ -83,7 +83,7 @@
           if (!c.roll && now > c.next) c.roll = { start: now, axis: ['X', 'Y', 'Z'][Math.floor(Math.random() * 3)], dir: Math.random() < 0.5 ? 1 : -1 };
           if (c.roll) {
             const p = (now - c.roll.start) / 1500;
-            if (p >= 1) { c.roll = null; c.next = now + rand(5000, 16000); }
+            if (p >= 1) { c.roll = null; c.next = now + rand(10000, 40000); }
             else turn = ` rotate${c.roll.axis}(${c.roll.dir * 360 * ease(p)}deg)`;
           }
         }
