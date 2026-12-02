@@ -299,16 +299,8 @@
       return h('div', { className: 'block3' }, kids);
     };
 
-    // Mouse movement tilts the 3D view; on a phone it sways by itself.
-    const tilt = e => {
-      if (e.pointerType === 'touch') return;
-      const box = e.currentTarget.getBoundingClientRect(), chart = e.currentTarget.firstChild;
-      chart.style.setProperty('--ry', ((e.clientX - box.left) / box.width - 0.5) * 36 + 'deg');
-      chart.style.setProperty('--rx', 42 - ((e.clientY - box.top) / box.height - 0.5) * 24 + 'deg');
-      chart.classList.add('steer');
-    };
-    const level = h('div', { className: narrow.matches ? 'chart single' + (ui.view3d ? ' d3' : '') : 'chart' + (ui.view3d ? ' d3' : '') },
-      narrow.matches ? block(ui.zoom) : Array.from({ length: 9 }, (_, i) => block(i)));
+    const positions = narrow.matches ? [ui.zoom] : [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    const level = h('div', { className: narrow.matches ? 'chart single' : 'chart' }, positions.map(p => block(p)));
     const flip = () => {
       ui.view3d = !ui.view3d;
       try { localStorage.setItem('goal-chart-3d', ui.view3d ? '1' : '0'); } catch (e) { /* the choice is kept until the page closes */ }
@@ -322,7 +314,7 @@
         btn(ui.view3d ? 'View: 3D' : 'View: flat', flip)),
       loadWarning(),
       narrow.matches && ui.zoom !== 4 && h('div', { className: 'row' }, btn('‹ Back to goal', () => { ui.zoom = 4; render(); })),
-      ui.view3d ? h('div', { className: 'stage', onpointermove: tilt, onpointerleave: e => e.currentTarget.firstChild.classList.remove('steer') }, level) : level,
+      ui.view3d ? CubeScene(level.children, positions) : level,
       h('p', { className: 'muted', textContent: '🔗 = shared with another goal. Tap a cell to edit it.' + (narrow.matches ? ' Tap an area to open its actions.' : '') })
     ];
   }

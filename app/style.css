@@ -105,19 +105,16 @@ h3 { font-size:15px; margin:16px 0 8px; }
 .block.clash[class] { border-color:var(--bad); }
 button.swatch { width:34px; height:34px; padding:0; background:var(--c); border-color:var(--c); color:#fff; font-weight:700; }
 
-/* Grid, 3D view: raised cells over a tilted board. Text stays flat and readable. */
-.stage { perspective:1200px; padding:18px 10px 34px; overflow-x:clip; overflow-y:visible; }
-.chart.d3 { --rx:42deg; --ry:0deg; transform-style:preserve-3d; transform:rotateX(var(--rx)) rotateY(var(--ry)); transition:transform .25s ease-out; animation:sway 9s ease-in-out infinite; gap:14px; }
-.chart.d3.steer { animation:none; transition:transform .08s linear; }
-@keyframes sway { 0%,100% { transform:rotateX(42deg) rotateY(-4deg); } 50% { transform:rotateX(42deg) rotateY(4deg); } }
-.d3 .block3 { transform-style:preserve-3d; gap:6px; padding:8px; border-radius:12px; background:color-mix(in srgb, var(--soft) 55%, transparent); box-shadow:0 0 0 1px var(--line); }
-.d3 .cell { --z:14px; transform:translateZ(var(--z)); transition:transform .18s, box-shadow .18s; border-width:1px; box-shadow:0 calc(var(--z) * .45) calc(var(--z) * .7) rgba(0,0,0,.28); }
-.d3 .cell.area { --z:30px; }
-.d3 .cell.goal { --z:58px; box-shadow:0 18px 34px rgba(0,0,0,.4), 0 0 22px color-mix(in srgb, var(--accent) 60%, transparent); }
-.d3 .cell.empty { --z:2px; box-shadow:none; }
-.d3 .cell:hover, .d3 .cell:focus-visible { transform:translateZ(calc(var(--z) + 22px)) scale(1.07); z-index:2; }
-.d3 .block3:nth-child(odd) { animation:bob 5s ease-in-out infinite; }
-.d3 .block3:nth-child(even) { animation:bob 6.5s ease-in-out -2s infinite; }
-@keyframes bob { 0%,100% { transform:translateZ(0); } 50% { transform:translateZ(14px); } }
-.single.d3 { max-width:400px; }
-@media (prefers-reduced-motion: reduce) { .chart.d3, .d3 .block3 { animation:none !important; } .chart.d3 { --ry:0deg; } }
+/* Grid, 3D view: cubes that drift on invisible tethers and sometimes roll. */
+.scene { position:relative; width:100%; perspective:1300px; overflow:hidden; touch-action:pan-y; }
+.world { position:absolute; left:50%; top:50%; width:0; height:0; transform-style:preserve-3d; }
+.cube { position:absolute; transform-style:preserve-3d; will-change:transform; }
+.cube .face { position:absolute; inset:0; margin:0; padding:3px; border:1px solid rgba(0,0,0,.22); border-radius:4px; overflow:hidden; display:flex; align-items:center; justify-content:center; text-align:center; font:600 11px/1.15 system-ui, sans-serif; overflow-wrap:anywhere; background:var(--face); color:var(--ink); backface-visibility:visible; }
+.cube .face.side { filter:brightness(.8); color:transparent; }
+.cube.goal { --face:var(--accent); --ink:var(--card); }
+.cube.area { --face:#cfdcff; --ink:#14213d; }
+.cube.action { --face:#ffffff; --ink:#1b1b1b; }
+.cube.empty { --face:rgba(150,160,180,.35); --ink:var(--muted); }
+.cube.empty .face { border-style:dashed; }
+.cube button.face { cursor:pointer; }
+.cube button.face:focus-visible { outline:3px solid var(--accent); }
