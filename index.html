@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Endless Crown</title>
+<meta name="claude:search" content="An endless base defense game. You move a king, build and upgrade towers, barracks, mines and walls, and hold off red hordes that grow stronger with time and with the power of your base. Cartoon top-down style, touch and keyboard controls, similar to Thronefall or tower defense games.">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#3fae5a;font-family:system-ui,sans-serif;color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;gap:6px;align-items:center;pointer-events:none;flex-wrap:wrap}
+.pill{background:#263238dd;border:2px solid #fff;border-radius:12px;padding:5px 9px;font-weight:800;font-size:14px}
+.btn{pointer-events:auto;cursor:pointer;color:#fff;font:800 14px system-ui}
+#bar{position:fixed;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px;justify-content:center;padding:0 6px}
+.it{flex:1;max-width:104px;background:#263238dd;border:3px solid #ffffff55;border-radius:14px;padding:6px 2px;color:#fff;font:700 11px system-ui;text-align:center;cursor:pointer}
+.it b{display:block;font-size:23px}.it.on{border-color:#ffd43b;background:#455a64ee}.it.no{opacity:.5}
+#ov{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:18px}
+#card{background:#263238;border:3px solid #fff;border-radius:22px;padding:22px;max-width:380px;text-align:center}
+#card h1{font-size:30px;color:#ffd43b}#card p{margin:12px 0;font-size:15px;line-height:1.5}
+#go{background:#e03131;border:3px solid #fff;border-radius:14px;padding:12px 34px;color:#fff;font:800 19px system-ui;cursor:pointer}
+#msg{position:fixed;left:0;right:0;top:25%;text-align:center;font:900 30px system-ui;text-shadow:0 3px #000a;pointer-events:none;opacity:0;transition:opacity .3s}
+</style>
+<canvas id="c"></canvas>
+<div id="hud"><span class="pill" id="gold"></span><span class="pill" id="time"></span><span class="pill" id="kills"></span><span class="pill" id="threat"></span><button class="pill btn" id="pause">⏸</button><button class="pill btn" id="spd">1×</button></div>
+<div id="msg"></div><div id="bar"></div>
+<div id="ov"><div id="card"><h1 id="t1">👑 Endless Crown</h1>
+<p id="t2">No stages. No end. Protect your castle.<br><br>🕹️ Drag to move the king (or WASD)<br>🏗️ Pick a building, tap the grass to build<br>⬆️ Tap a building to upgrade it, no level cap<br>💰 Kills and mines give gold<br>😈 Enemies get stronger with time <i>and</i> with your base's power</p>
+<button id="go">Play</button></div></div>
+<script>
+const $=i=>document.getElementById(i),C=$('c'),X=C.getContext('2d'),G=48;
+const T={tower:{n:'Archer',i:'🏹',c:40,hp:220,r:230,d:14,cd:.7},cannon:{n:'Cannon',i:'💣',c:110,hp:320,r:270,d:45,cd:1.7,sp:70},barracks:{n:'Barracks',i:'⚔️',c:90,hp:400,cd:6},mine:{n:'Gold mine',i:'⛏️',c:60,hp:200,inc:4},wall:{n:'Wall',i:'🧱',c:15,hp:650}};
+let S,sel='tower',run=false,paused=false,speed=1,W,H,Z,keys={},joy=null,best=0;
+try{best=+localStorage.getItem('ec-best')||0}catch(e){}
+function fresh(){return{t:0,gold:180,kills:0,B:[{k:'castle',x:0,y:0,l:1,hp:2500,max:2500,cd:0}],E:[],A:[],P:[],F:[],h:{x:0,y:110,hp:300,cd:0,dead:0},sp:0,boss:120,over:false}}
+function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;C.width=W*d;C.height=H*d;Z=Math.min(1,Math.max(.6,W/800));X.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);size();
+function power(){let p=0;for(const b of S.B)if(b.k!='castle')p+=T[b.k].c/40*Math.pow(1.45,b.l-1)*(b.k=='wall'?.3:1);return p}
+function threat(){return 1+S.t/100+Math.pow(power(),.65)/11}
+function upCost(b){return Math.round((b.k=='castle'?200:T[b.k].c)*Math.pow(1.6,b.l))}
+function fmt(n){return n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?(n/1e3).toFixed(1)+'k':Math.floor(n)}
+function say(s){const m=$('msg');m.textContent=s;m.style.opacity=1;clearTimeout(m._t);m._t=setTimeout(()=>m.style.opacity=0,1400)}
+function text(s,x,y,c){S.F.push({s,x,y,c,l:1})}
+function tap(sx,sy){const x=S.h.x+(sx-W/2)/Z,y=S.h.y+(sy-H/2)/Z,gx=Math.round(x/G)*G,gy=Math.round(y/G)*G;
+ let b=S.B.find(b=>Math.abs(b.x-x)<(b.k=='castle'?70:28)&&Math.abs(b.y-y)<(b.k=='castle'?70:28));
+ if(b){const c=upCost(b);if(S.gold<c)return text('Need '+fmt(c),x,y,'#ff8787');S.gold-=c;b.l++;b.max*=1.4;b.hp=b.max;return text('Level '+b.l+'!',b.x,b.y-40,'#ffd43b')}
+ const d=T[sel];if(Math.abs(gx)<G*2&&Math.abs(gy)<G*2)return text('Too close',x,y,'#ff8787');
+ if(S.gold<d.c)return text('Need '+d.c,x,y,'#ff8787');
+ S.gold-=d.c;S.B.push({k:sel,x:gx,y:gy,l:1,hp:d.hp,max:d.hp,cd:1});text('-'+d.c,gx,gy-30,'#ffd43b')}
+C.onpointerdown=e=>{if(!run||paused||S.over||joy)return;C.setPointerCapture(e.pointerId);joy={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0,m:false}};
+C.onpointermove=e=>{if(!joy||e.pointerId!=joy.id)return;let dx=e.clientX-joy.x,dy=e.clientY-joy.y,l=Math.hypot(dx,dy);if(l>12)joy.m=true;if(joy.m){const k=Math.min(1,l/55)/(l||1);joy.dx=dx*k;joy.dy=dy*k}};
+C.onpointerup=C.onpointercancel=e=>{if(!joy||e.pointerId!=joy.id)return;if(!joy.m&&e.type=='pointerup'&&!S.over)tap(e.clientX,e.clientY);joy=null};
+addEventListener('keydown',e=>{keys[e.code]=1;const i=+e.key-1,k=Object.keys(T)[i];if(k){sel=k}});
+addEventListener('keyup',e=>keys[e.code]=0);
+function spawn(boss){const th=threat();let R=650;for(const b of S.B)R=Math.max(R,Math.hypot(b.x,b.y)+380);
+ const a=Math.random()*7,r=Math.random();let e;
+ if(boss)e={hp:900,s:38,sz:34,d:55,g:250,c:'#862e9c'};
+ else if(th>4&&r<.15)e={hp:260,s:40,sz:20,d:35,g:18,c:'#a61e1e'};
+ else if(th>2&&r<.4)e={hp:45,s:110,sz:10,d:10,g:6,c:'#fd7e14'};
+ else e={hp:70,s:62,sz:13,d:15,g:5,c:'#f03e3e'};
+ e.hp*=Math.pow(th,1.1);e.d*=Math.pow(th,.55);e.g*=Math.pow(th,.65);e.s*=Math.min(1.6,1+th/80);
+ e.max=e.hp;e.x=Math.cos(a)*R;e.y=Math.sin(a)*R;e.cd=0;e.boss=boss;S.E.push(e)}
+function near(L,x,y,r){let q=null,m=r*r;for(const o of L){if(o.hp<=0)continue;const d=(o.x-x)**2+(o.y-y)**2;if(d<m){m=d;q=o}}return q}
+function shoot(x,y,e,d,sp){S.P.push({x,y,e,d,sp,tx:e.x,ty:e.y})}
+function update(dt){S.t+=dt;const th=threat();
+ S.sp-=dt;if(S.sp<=0){S.sp=Math.max(.07,2.4/Math.pow(th,.7));if(S.E.length<450)spawn(false)}
+ if(S.t>S.boss){S.boss+=90;spawn(true);say('👹 BOSS!')}
+ const h=S.h,cas=S.B[0],hl=cas.l;
+ if(h.dead>0){h.dead-=dt;if(h.dead<=0){h.x=0;h.y=110;h.hp=300*Math.pow(1.4,hl-1)}}
+ else{let dx=(keys.KeyD||keys.ArrowRight||0)-(keys.KeyA||keys.ArrowLeft||0),dy=(keys.KeyS||keys.ArrowDown||0)-(keys.KeyW||keys.ArrowUp||0);
+  if(joy&&joy.m){dx=joy.dx;dy=joy.dy}else{const l=Math.hypot(dx,dy);if(l){dx/=l;dy/=l}}
+  h.x+=dx*230*dt;h.y+=dy*230*dt;h.hp=Math.min(300*Math.pow(1.4,hl-1),h.hp+12*hl*dt);
+  h.cd-=dt;const q=h.cd<=0&&near(S.E,h.x,h.y,170);if(q){shoot(h.x,h.y,q,28*Math.pow(1.4,hl-1));h.cd=.4}}
+ let inc=3;
+ for(const b of S.B){b.cd-=dt;const m=Math.pow(1.45,b.l-1);
+  if(b.k=='mine')inc+=4*m;
+  if(b.k=='castle'){b.hp=Math.min(b.max,b.hp+8*b.l*dt);if(b.cd<=0){const q=near(S.E,0,0,300);if(q){shoot(0,-70,q,30*m);b.cd=.6}}}
+  if((b.k=='tower'||b.k=='cannon')&&b.cd<=0){const d=T[b.k],q=near(S.E,b.x,b.y,d.r);if(q){shoot(b.x,b.y-30,q,d.d*m,d.sp);b.cd=d.cd}}
+  if(b.k=='barracks'&&b.cd<=0&&S.A.length<120&&S.A.filter(a=>a.o==b).length<2+b.l){S.A.push({o:b,x:b.x,y:b.y+30,hp:180*m,max:180*m,d:22*m,cd:0});b.cd=6}}
+ S.gold+=inc*dt;
+ for(const a of S.A){a.cd-=dt;const q=near(S.E,a.x,a.y,320),to=q||{x:a.o.x,y:a.o.y+40},d=Math.hypot(to.x-a.x,to.y-a.y);
+  if(q&&d<q.sz+16){if(a.cd<=0){q.hp-=a.d;a.cd=.8}}else if(d>5){a.x+=(to.x-a.x)/d*100*dt;a.y+=(to.y-a.y)/d*100*dt}}
+ for(const e of S.E){e.cd-=dt;let tg=null;
+  for(const b of S.B){const r=(b.k=='castle'?62:25)+e.sz;if(Math.abs(b.x-e.x)<r&&Math.abs(b.y-e.y)<r){tg=b;break}}
+  if(!tg){tg=near(S.A,e.x,e.y,e.sz+18);if(!tg&&h.dead<=0&&Math.hypot(h.x-e.x,h.y-e.y)<e.sz+18)tg=h}
+  if(tg){if(e.cd<=0){tg.hp-=e.d;e.cd=1}}
+  else{let to=cas;if(h.dead<=0&&Math.hypot(h.x-e.x,h.y-e.y)<140)to=h;const d=Math.hypot(to.x-e.x,to.y-e.y)||1;e.x+=(to.x-e.x)/d*e.s*dt;e.y+=(to.y-e.y)/d*e.s*dt}}
+ for(const p of S.P){if(p.e.hp>0){p.tx=p.e.x;p.ty=p.e.y}const d=Math.hypot(p.tx-p.x,p.ty-p.y),st=(p.sp?380:620)*dt;
+  if(d<=st){p.done=1;if(p.sp){S.F.push({boom:p.sp,x:p.tx,y:p.ty,l:.35});for(const e of S.E)if(Math.hypot(e.x-p.tx,e.y-p.ty)<p.sp+e.sz)e.hp-=p.d}else p.e.hp-=p.d}
+  else{p.x+=(p.tx-p.x)/d*st;p.y+=(p.ty-p.y)/d*st}}
+ S.P=S.P.filter(p=>!p.done);
+ S.E=S.E.filter(e=>{if(e.hp>0)return 1;S.gold+=e.g;S.kills++;if(e.boss||Math.random()<.15)text('+'+fmt(e.g),e.x,e.y,'#ffd43b')});
+ S.A=S.A.filter(a=>a.hp>0);
+ S.B=S.B.filter(b=>b.k=='castle'||b.hp>0);
+ if(h.dead<=0&&h.hp<=0){h.dead=5;say('King down! Back in 5s')}
+ for(const f of S.F)f.l-=dt;S.F=S.F.filter(f=>f.l>0);
+ if(cas.hp<=0){S.over=true;const nb=S.t>best;if(nb){best=S.t;try{localStorage.setItem('ec-best',best)}catch(e){}}
+  $('t1').textContent='💀 Castle fallen';$('t2').innerHTML='Survived <b>'+clock(S.t)+'</b><br>Kills: <b>'+S.kills+'</b><br>'+(nb?'🏆 New record!':'Best: '+clock(best));$('go').textContent='Play again';$('ov').style.display='flex';run=false;joy=null}}
+function clock(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
+function hpbar(x,y,w,f){if(f>=.999)return;X.fillStyle='#0008';X.fillRect(x-w/2,y,w,5);X.fillStyle=f>.4?'#69db7c':'#ff6b6b';X.fillRect(x-w/2,y,w*Math.max(0,f),5)}
+function box(x,y,w,h,c,r=6){X.fillStyle=c;X.strokeStyle='#1b1b1b';X.lineWidth=2.5;X.beginPath();X.roundRect(x,y,w,h,r);X.fill();X.stroke()}
+function dot(x,y,r,c){X.fillStyle=c;X.beginPath();X.arc(x,y,r,0,7);X.fill()}
+function emo(s,x,y,z){X.font=z+'px system-ui';X.textAlign='center';X.textBaseline='middle';X.fillText(s,x,y)}
+function draw(){const h=S.h;X.fillStyle='#3fae5a';X.fillRect(0,0,W,H);X.save();X.translate(W/2,H/2);X.scale(Z,Z);X.translate(-h.x,-h.y);
+ const vw=W/Z/2+120,vh=H/Z/2+120;
+ for(let i=Math.floor((h.x-vw)/160);i<(h.x+vw)/160;i++)for(let j=Math.floor((h.y-vh)/160);j<(h.y+vh)/160;j++){
+  const n=Math.abs(Math.sin(i*127.1+j*311.7)*43758)%1,x=i*160+n*120,y=j*160+(n*7%1)*120;
+  if(n<.4&&Math.hypot(x,y)>200){dot(x+14,y+8,20,'#0002');X.fillStyle='#2b7a3d';X.beginPath();X.moveTo(x,y-55);X.lineTo(x+24,y+8);X.lineTo(x-24,y+8);X.fill()}}
+ dot(0,0,150,'#e3c99a');
+ const L=[...S.B].sort((a,b)=>a.y-b.y);
+ for(const b of L){const {x,y}=b;
+  if(b.k=='castle'){box(x-65,y-45,130,100,'#dee2e6');box(x-78,y-85,38,135,'#ced4da');box(x+40,y-85,38,135,'#ced4da');box(x-35,y-110,70,90,'#f1f3f5');box(x-18,y+10,36,45,'#6b4226',16);emo('👑',x,y-138,50);hpbar(x,y+66,130,b.hp/b.max)}
+  else if(b.k=='wall'){box(x-23,y-28,46,50,'#adb5bd');emo('🧱',x,y-4,26);hpbar(x,y+25,42,b.hp/b.max)}
+  else{box(x-23,y-18,46,42,b.k=='mine'?'#f59f00':b.k=='cannon'?'#495057':b.k=='barracks'?'#1c7ed6':'#a9713a');emo(T[b.k].i,x,y-28,36);hpbar(x,y+27,42,b.hp/b.max)}
+  if(b.l>1){X.font='800 12px system-ui';X.fillStyle='#fff';X.textAlign='center';X.fillText('Lv'+b.l,x,y+(b.k=='castle'?-72:13))}}
+ for(const a of S.A){dot(a.x,a.y,11,'#1b1b1b');dot(a.x,a.y,9,'#339af0');hpbar(a.x,a.y-18,22,a.hp/a.max)}
+ for(const e of S.E){if(Math.abs(e.x-h.x)>vw||Math.abs(e.y-h.y)>vh)continue;dot(e.x,e.y,e.sz+2,'#1b1b1b');dot(e.x,e.y,e.sz,e.c);dot(e.x-e.sz/3,e.y-e.sz/4,e.sz/5,'#fff');dot(e.x+e.sz/3,e.y-e.sz/4,e.sz/5,'#fff');if(e.boss)emo('😈',e.x,e.y-e.sz-24,30);hpbar(e.x,e.y-e.sz-10,e.sz*2,e.hp/e.max)}
+ if(h.dead<=0){dot(h.x,h.y,21,'#1b1b1b');dot(h.x,h.y,19,'#4263eb');emo('🤴',h.x,h.y,34);hpbar(h.x,h.y-36,48,h.hp/(300*Math.pow(1.4,S.B[0].l-1)))}
+ for(const p of S.P)dot(p.x,p.y,p.sp?9:5,p.sp?'#212529':'#fff3bf');
+ for(const f of S.F){if(f.boom){X.globalAlpha=f.l*2;dot(f.x,f.y,f.boom,'#ffd43b');X.globalAlpha=1}else{X.globalAlpha=Math.min(1,f.l*2);X.font='900 17px system-ui';X.textAlign='center';X.fillStyle=f.c;X.fillText(f.s,f.x,f.y-(1-f.l)*40);X.globalAlpha=1}}
+ X.restore();
+ if(joy&&joy.m){X.globalAlpha=.35;dot(joy.x,joy.y,55,'#fff');X.globalAlpha=.7;dot(joy.x+joy.dx*55,joy.y+joy.dy*55,24,'#fff');X.globalAlpha=1}
+ $('gold').textContent='🪙 '+fmt(S.gold);$('time').textContent='⏱ '+clock(S.t);$('kills').textContent='💀 '+fmt(S.kills);$('threat').textContent='😈 '+threat().toFixed(1);
+ for(const el of $('bar').children)el.className='it'+(el.dataset.k==sel?' on':'')+(S.gold<T[el.dataset.k].c?' no':'')}
+for(const k in T){const e=document.createElement('button');e.className='it';e.dataset.k=k;e.innerHTML='<b>'+T[k].i+'</b>'+T[k].n+'<br>🪙'+T[k].c;e.onclick=()=>sel=k;$('bar').appendChild(e)}
+$('go').onclick=()=>{if(S.over)S=fresh();run=true;paused=false;$('pause').textContent='⏸';$('ov').style.display='none';$('go').blur()};
+$('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'▶':'⏸';e.target.blur()};
+$('spd').onclick=e=>{speed=speed%3+1;e.target.textContent=speed+'×';e.target.blur()};
+let last=performance.now();
+function loop(now){const dt=Math.min(.04,(now-last)/1000);last=now;if(run&&!paused&&!S.over)for(let i=0;i<speed&&!S.over;i++)update(dt);draw();requestAnimationFrame(loop)}
+function start(d){S=d&&d.S||fresh();if(d&&d.S){S.A=[];S.P=[];if(!S.over){run=true;paused=true;$('pause').textContent='▶';$('ov').style.display='none'}}requestAnimationFrame(loop)}
+window.claude?.hot?.snapshot?.(()=>({S:{...S,A:[],P:[]}}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script></body></html>
