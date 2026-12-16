@@ -27,7 +27,8 @@ html,body{height:100%;overflow:hidden;background:#3fae5a;font-family:system-ui,s
 <div style="position:fixed;right:8px;top:42%;display:flex;flex-direction:column;gap:10px">
 <button class="pill" style="color:#fff;width:46px;height:46px;font-size:24px" onclick="setZ(zm/1.25)" aria-label="Zoom in">+</button>
 <button class="pill" style="color:#fff;width:46px;height:46px;font-size:24px" onclick="setZ(zm*1.25)" aria-label="Zoom out">−</button>
-<button class="pill" id="view" style="color:#fff;width:46px;height:46px;font-size:13px;padding:0" onclick="setV(!topv)" aria-label="Change view">Top</button></div>
+<button class="pill" id="view" style="color:#fff;width:46px;height:46px;font-size:13px;padding:0" onclick="setV(!topv)" aria-label="Change view">Top</button>
+<button class="pill" id="sk" style="display:none;color:#fff;width:46px;height:46px;font-size:11px;padding:0" onclick="setS(!skv)">Sketch</button></div>
 <div id="msg"></div><div id="bar"></div>
 <div style="position:fixed;left:0;right:0;bottom:calc(96px + env(safe-area-inset-bottom));display:flex;justify-content:center;pointer-events:none"><div class="pill" style="pointer-events:auto;display:flex;align-items:center;gap:6px;padding:4px">
 <button class="pill" style="color:#fff;width:42px;height:38px;font-size:22px;padding:0" onclick="setL(lvl-1)" aria-label="Lower level">−</button>
@@ -62,7 +63,10 @@ function tap(sx,sy){const [x,y]=ground(sx,sy),gx=Math.round(x/G)*G,gy=Math.round
  const m=d.hp*Math.pow(1.4,lvl-1);S.gold-=c;S.B.push({k:sel,x:gx,y:gy,l:lvl,hp:m,max:m,cd:1});text('-'+fmt(c),gx,gy-30,'#ffd43b')}
 let topv=false;
 try{topv=localStorage.getItem('ec-top')=='1'}catch(e){}
-function setV(v){topv=v;$('view').textContent=v?'3D':'Top';try{localStorage.setItem('ec-top',v?'1':'0')}catch(e){}}
+let skv=false;
+try{skv=localStorage.getItem('ec-sketch')=='1'}catch(e){}
+function setS(v){skv=v;$('sk').textContent=v?'3D look':'Sketch';try{localStorage.setItem('ec-sketch',v?'1':'0')}catch(e){}}
+function setV(v){topv=v;$('view').textContent=v?'3D':'Top';$('sk').style.display=v?'block':'none';setS(skv);try{localStorage.setItem('ec-top',v?'1':'0')}catch(e){}}
 let zm=1,pts=new Map(),pinch=null;
 try{zm=+localStorage.getItem('ec-zoom')||1}catch(e){}
 function setZ(v){zm=Math.min(2.8,Math.max(.6,v));try{localStorage.setItem('ec-zoom',zm)}catch(e){}}
@@ -159,9 +163,35 @@ function size(){const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeig
 addEventListener('resize',size);size();
 function cam(){const h=S.h,k=(W<H?1.2:1)*zm;SC.fog.near=1100*Math.max(1,zm*1.25);SC.fog.far=2100*Math.max(1,zm*1.45);CAM.far=4000*Math.max(1,zm);CAM.updateProjectionMatrix();if(topv)CAM.position.set(h.x,1000*k,h.y+1);else CAM.position.set(h.x,620*k,h.y+650*k);CAM.lookAt(h.x,0,h.y);CAM.updateMatrixWorld()}
 function ground(sx,sy){cam();RC.setFromCamera({x:sx/W*2-1,y:1-sy/H*2},CAM);const r=RC.ray,t=-r.origin.y/r.direction.y;return[r.origin.x+r.direction.x*t,r.origin.z+r.direction.z*t]}
-function scr(x,y,z){V.set(x,y,z).project(CAM);return V.z<1?[(V.x+1)*W/2,(1-V.y)*H/2]:null}
+function scr(x,y,z){if(topv&&skv)y=0;V.set(x,y,z).project(CAM);return V.z<1?[(V.x+1)*W/2,(1-V.y)*H/2]:null}
 function hpbar(x,y,z,w,f){if(f>=.999)return;const p=scr(x,y,z);if(!p)return;X.fillStyle='#0009';X.beginPath();X.roundRect(p[0]-w/2-1,p[1]-1,w+2,7,3);X.fill();X.fillStyle=f>.4?'#69db7c':'#ff6b6b';X.fillRect(p[0]-w/2,p[1],w*Math.max(0,f),5)}
 function dot(x,y,r,c){X.fillStyle=c;X.beginPath();X.arc(x,y,r,0,7);X.fill()}
+function sketch(){const h=S.h,o=scr(h.x,0,h.y),z=scr(h.x+100,0,h.y)[0]/100-o[0]/100,px=x=>o[0]+(x-h.x)*z,py=y=>o[1]+(y-h.y)*z,INK='#33415c';
+ X.fillStyle='#f7f1e1';X.fillRect(0,0,W,H);X.save();X.lineCap=X.lineJoin='round';
+ X.strokeStyle='#7fa3c733';X.lineWidth=1;X.beginPath();const st=G*z*2;
+ for(let a=((px(0)%st)+st)%st;a<W;a+=st){X.moveTo(a,0);X.lineTo(a,H)}for(let a=((py(0)%st)+st)%st;a<H;a+=st){X.moveTo(0,a);X.lineTo(W,a)}X.stroke();
+ const jit=(a,b)=>(Math.abs(Math.sin(a*12.99+b*78.23)*43758)%1-.5)*3.2;
+ function poly(pts,x,y,fill,col=INK){X.beginPath();pts.forEach(([a,b],i)=>X[i?'lineTo':'moveTo'](px(x+a),py(y+b)));X.closePath();if(fill){X.fillStyle=fill;X.fill()}
+  X.strokeStyle=col;for(let k=0;k<2;k++){X.lineWidth=k?.8:1.5;X.beginPath();for(let i=0;i<=pts.length;i++){const [a,b]=pts[i%pts.length],qx=px(x+a)+jit(i%pts.length+k*9,a+b),qy=py(y+b)+jit(a-b,i%pts.length+k*5);X[i?'lineTo':'moveTo'](qx,qy)}X.stroke()}}
+ const rect=(w,d)=>[[-w,-d],[w,-d],[w,d],[-w,d]],circ=(r,n=14,ox=0,oy=0)=>Array.from({length:n},(_,i)=>[ox+Math.cos(i/n*6.283)*r,oy+Math.sin(i/n*6.283)*r]);
+ const ci=Math.floor(h.x/150),cj=Math.floor(h.y/150),rx=Math.ceil(W/z/300)+1,ry=Math.ceil(H/z/300)+1;
+ for(let i=ci-rx;i<=ci+rx;i++)for(let j=cj-ry;j<=cj+ry;j++){const q=Math.abs(Math.sin(i*127.1+j*311.7)*43758)%1,x=i*150+q*110,y=j*150+(q*7%1)*110;
+  if(q<.33&&Math.hypot(x,y)>250&&!S.B.some(b=>Math.abs(b.x-x)<60&&Math.abs(b.y-y)<60))poly(circ((.8+q*2)*30,9),x,y,'#6a994e22','#4f7a3a')}
+ poly(circ(175,28),0,0,'#d9c79a33','#a38d5f');
+ for(const b of S.B){const k=b.k,x=b.x,y=b.y;
+  if(k=='castle'){poly(rect(65,52),x,y,'#2f6fed18');for(const [a,c] of [[-68,-55],[68,-55],[-68,55],[68,55]])poly(circ(28),x+a,y+c,'#2f6fed33');poly(rect(34,30),x,y,'#2f6fed33');poly(circ(14),x,y,'#f2c21f')}
+  else if(k=='tower'){poly(rect(26,26),x,y,'#e0313133');poly([[-26,-26],[26,26]],x,y);poly([[26,-26],[-26,26]],x,y)}
+  else if(k=='cannon'){poly(circ(28),x,y,'#49505733');poly(circ(16),x,y,'#49505788');poly(rect(7,24),x,y+28,'#495057aa')}
+  else if(k=='barracks'){poly(rect(32,28),x,y,'#1c7ed633');poly([[-32,0],[32,0]],x,y);poly([[0,-28],[0,28]],x,y)}
+  else if(k=='mine'){poly(circ(30,9),x,y,'#8d99a633');for(const [a,c,r] of [[-24,26,10],[25,25,13],[8,38,8]])poly(circ(r,9),x+a,y+c,'#f2c21f99')}
+  else{poly(rect(23,23),x,y,'#8d99a644');poly([[-23,0],[23,0]],x,y);poly([[0,-23],[0,0]],x,y);poly([[-10,0],[-10,23]],x,y);poly([[10,0],[10,23]],x,y)}}
+ X.lineWidth=1.3;
+ for(const a of S.A){X.beginPath();X.arc(px(a.x),py(a.y),11*z,0,7);X.fillStyle='#339af088';X.fill();X.strokeStyle=INK;X.stroke()}
+ for(const e of S.E){const ex=px(e.x),ey=py(e.y),r=e.sz*z;if(ex<-60||ex>W+60||ey<-60||ey>H+60)continue;X.beginPath();X.arc(ex,ey,r,0,7);X.fillStyle=e.c+'66';X.fill();X.strokeStyle='#a61e1e';X.stroke();X.beginPath();X.moveTo(ex-r*.5,ey-r*.5);X.lineTo(ex+r*.5,ey+r*.5);X.moveTo(ex+r*.5,ey-r*.5);X.lineTo(ex-r*.5,ey+r*.5);X.stroke()}
+ for(const p of S.P){X.beginPath();X.arc(px(p.x),py(p.y),(p.sp?9:4.5)*z,0,7);X.fillStyle=INK;X.fill()}
+ for(const f of S.F)if(f.boom){X.globalAlpha=f.l*2.5;poly(circ(f.boom,11),f.x,f.y,'#f2c21f55','#e8590c');X.globalAlpha=1}
+ if(h.dead<=0){poly(circ(33,20),h.x,h.y,null,'#e8a800');poly(circ(19),h.x,h.y,'#2f6fed55');poly([[-13,8],[-15,-11],[-6,-2],[0,-15],[6,-2],[15,-11],[13,8]],h.x,h.y,'#f2c21f')}
+ X.restore()}
 function draw(){const h=S.h,now=performance.now()/1000,live=run&&!paused;cam();
  SUN.position.set(h.x-450,800,h.y+300);SUN.target.position.set(h.x,0,h.y);
  const seen=new Set(S.B);for(const [b,o] of BM)if(!seen.has(b)){SC.remove(o.g);BM.delete(b)}
@@ -181,8 +211,7 @@ function draw(){const h=S.h,now=performance.now()/1000,live=run&&!paused;cam();
  const zr=Math.max(1,zm);for(let i=ci-Math.ceil(9*zr);i<=ci+Math.ceil(9*zr);i++)for(let j=cj-Math.ceil(11*zr);j<=cj+Math.ceil((topv?8:5)*zr);j++){const q=Math.abs(Math.sin(i*127.1+j*311.7)*43758)%1,x=i*150+q*110,z=j*150+(q*7%1)*110;
   if(q<.33&&n<1500&&Math.hypot(x,z)>250&&!S.B.some(b=>Math.abs(b.x-x)<60&&Math.abs(b.y-z)<60)){const s=.8+q*2;put(TK,n,x,14*s,z,6*s,28*s,6*s);put(TR,n,x,68*s,z,32*s,100*s,32*s);n++}}
  done(TR,n);done(TK,n);
- GL.render(SC,CAM);
- X.clearRect(0,0,W,H);
+ X.clearRect(0,0,W,H);const SK=topv&&skv;GL.domElement.style.visibility=SK?'hidden':'visible';if(SK)sketch();else GL.render(SC,CAM);
  for(const b of S.B){const c=b.k=='castle',y=c?275:b.k=='wall'?85:155;hpbar(b.x,y,b.y,c?110:42,b.hp/b.max);
   if(b.l>1){const p=scr(b.x,y,b.y);if(p){X.font='900 12px system-ui';X.textAlign='center';X.strokeStyle='#000a';X.lineWidth=3;X.strokeText('Lv'+b.l,p[0],p[1]-7);X.fillStyle='#ffe066';X.fillText('Lv'+b.l,p[0],p[1]-7)}}}
  for(const e of S.E){if(e.hp<e.max)hpbar(e.x,e.sz*4.2,e.y,e.sz*2,e.hp/e.max);if(e.boss){const p=scr(e.x,e.sz*5.3,e.y);if(p){X.font='30px system-ui';X.textAlign='center';X.fillText('😈',p[0],p[1])}}}
