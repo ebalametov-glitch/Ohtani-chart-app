@@ -26,7 +26,8 @@ html,body{height:100%;overflow:hidden;background:#3fae5a;font-family:system-ui,s
 <div id="hud"><span class="pill" id="gold"></span><span class="pill" id="time"></span><span class="pill" id="kills"></span><span class="pill" id="threat"></span><button class="pill btn" id="pause">⏸</button><button class="pill btn" id="spd">1×</button></div>
 <div style="position:fixed;right:8px;top:42%;display:flex;flex-direction:column;gap:10px">
 <button class="pill" style="color:#fff;width:46px;height:46px;font-size:24px" onclick="setZ(zm/1.25)" aria-label="Zoom in">+</button>
-<button class="pill" style="color:#fff;width:46px;height:46px;font-size:24px" onclick="setZ(zm*1.25)" aria-label="Zoom out">−</button></div>
+<button class="pill" style="color:#fff;width:46px;height:46px;font-size:24px" onclick="setZ(zm*1.25)" aria-label="Zoom out">−</button>
+<button class="pill" id="view" style="color:#fff;width:46px;height:46px;font-size:13px;padding:0" onclick="setV(!topv)" aria-label="Change view">Top</button></div>
 <div id="msg"></div><div id="bar"></div>
 <div id="ov"><div id="card"><h1 id="t1">👑 Endless Crown</h1>
 <p id="t2">No stages. No end. Protect your castle.<br><br>🕹️ Drag to move the king (or WASD)<br>🏗️ Pick a building, tap the grass to build<br>⬆️ Tap a building to upgrade it, no level cap<br>💰 Kills and mines give gold<br>😈 Enemies get stronger with time <i>and</i> with your base's power</p>
@@ -50,6 +51,9 @@ function tap(sx,sy){const [x,y]=ground(sx,sy),gx=Math.round(x/G)*G,gy=Math.round
  const d=T[sel];if(Math.abs(gx)<G*2&&Math.abs(gy)<G*2)return text('Too close',x,y,'#ff8787');
  if(S.gold<d.c)return text('Need '+d.c,x,y,'#ff8787');
  S.gold-=d.c;S.B.push({k:sel,x:gx,y:gy,l:1,hp:d.hp,max:d.hp,cd:1});text('-'+d.c,gx,gy-30,'#ffd43b')}
+let topv=false;
+try{topv=localStorage.getItem('ec-top')=='1'}catch(e){}
+function setV(v){topv=v;$('view').textContent=v?'3D':'Top';try{localStorage.setItem('ec-top',v?'1':'0')}catch(e){}}
 let zm=1,pts=new Map(),pinch=null;
 try{zm=+localStorage.getItem('ec-zoom')||1}catch(e){}
 function setZ(v){zm=Math.min(2.8,Math.max(.6,v));try{localStorage.setItem('ec-zoom',zm)}catch(e){}}
@@ -144,7 +148,7 @@ for(const m of [EB,EH]){m.count=460;m.setColorAt(0,COL);m.count=0}
 const BM=new Map(),V=new THREE.Vector3(),RC=new THREE.Raycaster();
 function size(){const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;C.width=W*d;C.height=H*d;X.setTransform(d,0,0,d,0,0);GL.setPixelRatio(d);GL.setSize(W,H,false);CAM.aspect=W/H;CAM.updateProjectionMatrix()}
 addEventListener('resize',size);size();
-function cam(){const h=S.h,k=(W<H?1.2:1)*zm;SC.fog.near=1100*Math.max(1,zm*1.25);SC.fog.far=2100*Math.max(1,zm*1.45);CAM.far=4000*Math.max(1,zm);CAM.updateProjectionMatrix();CAM.position.set(h.x,620*k,h.y+650*k);CAM.lookAt(h.x,0,h.y);CAM.updateMatrixWorld()}
+function cam(){const h=S.h,k=(W<H?1.2:1)*zm;SC.fog.near=1100*Math.max(1,zm*1.25);SC.fog.far=2100*Math.max(1,zm*1.45);CAM.far=4000*Math.max(1,zm);CAM.updateProjectionMatrix();if(topv)CAM.position.set(h.x,1000*k,h.y+1);else CAM.position.set(h.x,620*k,h.y+650*k);CAM.lookAt(h.x,0,h.y);CAM.updateMatrixWorld()}
 function ground(sx,sy){cam();RC.setFromCamera({x:sx/W*2-1,y:1-sy/H*2},CAM);const r=RC.ray,t=-r.origin.y/r.direction.y;return[r.origin.x+r.direction.x*t,r.origin.z+r.direction.z*t]}
 function scr(x,y,z){V.set(x,y,z).project(CAM);return V.z<1?[(V.x+1)*W/2,(1-V.y)*H/2]:null}
 function hpbar(x,y,z,w,f){if(f>=.999)return;const p=scr(x,y,z);if(!p)return;X.fillStyle='#0009';X.beginPath();X.roundRect(p[0]-w/2-1,p[1]-1,w+2,7,3);X.fill();X.fillStyle=f>.4?'#69db7c':'#ff6b6b';X.fillRect(p[0]-w/2,p[1],w*Math.max(0,f),5)}
@@ -165,7 +169,7 @@ function draw(){const h=S.h,now=performance.now()/1000,live=run&&!paused;cam();
  n=0;for(const p of S.P){if(n>=300)break;const r=p.sp?11:6;put(PR,n++,p.x,55,p.y,r,r,r)}done(PR,n);
  n=0;for(const f of S.F)if(f.boom&&n<30){const r=f.boom*(1.1-f.l*2);put(BU,n++,f.x,25,f.y,r,r*.7,r)}done(BU,n);
  n=0;const ci=Math.floor(h.x/150),cj=Math.floor(h.y/150);
- const zr=Math.max(1,zm);for(let i=ci-Math.ceil(9*zr);i<=ci+Math.ceil(9*zr);i++)for(let j=cj-Math.ceil(11*zr);j<=cj+Math.ceil(5*zr);j++){const q=Math.abs(Math.sin(i*127.1+j*311.7)*43758)%1,x=i*150+q*110,z=j*150+(q*7%1)*110;
+ const zr=Math.max(1,zm);for(let i=ci-Math.ceil(9*zr);i<=ci+Math.ceil(9*zr);i++)for(let j=cj-Math.ceil(11*zr);j<=cj+Math.ceil((topv?8:5)*zr);j++){const q=Math.abs(Math.sin(i*127.1+j*311.7)*43758)%1,x=i*150+q*110,z=j*150+(q*7%1)*110;
   if(q<.33&&n<1500&&Math.hypot(x,z)>250&&!S.B.some(b=>Math.abs(b.x-x)<60&&Math.abs(b.y-z)<60)){const s=.8+q*2;put(TK,n,x,14*s,z,6*s,28*s,6*s);put(TR,n,x,68*s,z,32*s,100*s,32*s);n++}}
  done(TR,n);done(TK,n);
  GL.render(SC,CAM);
@@ -185,7 +189,7 @@ $('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'▶':'⏸';e.
 $('spd').onclick=e=>{speed=speed%3+1;e.target.textContent=speed+'×';e.target.blur()};
 let last=performance.now();
 function loop(now){const dt=Math.min(.04,(now-last)/1000);last=now;if(run&&!paused&&!S.over)for(let i=0;i<speed&&!S.over;i++)update(dt);draw();requestAnimationFrame(loop)}
-function start(d){S=d&&d.S||fresh();if(d&&d.S){S.A=[];S.P=[];if(!S.over){run=true;paused=true;$('pause').textContent='▶';$('ov').style.display='none'}}requestAnimationFrame(loop)}
+function start(d){setV(topv);S=d&&d.S||fresh();if(d&&d.S){S.A=[];S.P=[];if(!S.over){run=true;paused=true;$('pause').textContent='▶';$('ov').style.display='none'}}requestAnimationFrame(loop)}
 window.claude?.hot?.snapshot?.(()=>({S:{...S,A:[],P:[]}}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 </script></body></html>
