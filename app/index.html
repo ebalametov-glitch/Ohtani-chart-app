@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Lantern Keeper</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="A fast retro action game. Fight through eight old streets, choose your powers and face the giant.">
+<meta property="og:title" content="Lantern Keeper">
+<meta property="og:description" content="Eight streets. One giant. Keep the light alive.">
+<meta name="theme-color" content="#140f26">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23140f26' d='M0 0h8v8H0z'/%3E%3Cpath fill='%23ffcb52' d='M2 2h4v5H2z'/%3E%3Cpath fill='%23fffbe0' d='M3 3h2v3H3z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="menu">
+<canvas id="c" aria-hidden="true"></canvas>
+<div id="hud"><div id="hearts"></div><div class="tools" data-ui><span class="gold"><canvas class="coin"></canvas><b id="purse">0</b></span><button class="sq" id="b-pause" aria-label="Pause"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M3 2h2v8H3zM7 2h2v8H7z"/></svg></button></div><div id="pips" class="pips"></div></div>
+<div id="boss"><span id="bossname"></span><i><b id="bossbar"></b></i></div>
+<div id="combo"></div>
+<p id="hint" role="status"></p>
+<div id="stick"><i></i></div>
+<button id="b-roll" tabindex="-1"><svg viewBox="0 0 13 11" shape-rendering="crispEdges"><path d="M3 1h6v1H3zM2 2h2v1H2zM8 2h2v1H8zM1 3h2v5H1zM2 8h2v1H2zM3 9h6v1H3zM9 7h2v2H9zM9 3h2v2H9zM7 5h6v1H7zM8 6h4v1H8zM9 7h2v1H9z"/></svg><span data-t="roll"></span></button>
+
+<section id="menu" data-ui>
+  <header><h1 data-t="title"></h1><p data-t="sub"></p><p id="rival" hidden></p></header>
+  <div class="foot">
+    <div class="who"><button class="sq" id="hprev" aria-label="Previous hero"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M7 1h2v10H7zM5 3h2v6H5zM3 5h2v2H3z"/></svg></button><div><b id="heroname"></b><em id="herodesc"></em></div><button class="sq" id="hnext" aria-label="Next hero"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M3 1h2v10H3zM5 3h2v6H5zM7 5h2v2H7z"/></svg></button></div>
+    <button class="main" id="go"></button>
+    <div class="two"><button class="alt" id="toshop"><span data-t="shop"></span><span class="gold"><canvas class="coin"></canvas><b id="bank"></b></span></button><button class="alt" id="nights"><span id="nightname"></span></button></div>
+    <div class="cities" role="group"><button data-c="az"><canvas id="flag-az" width="36" height="24"></canvas><span></span></button><button data-c="tr"><canvas id="flag-tr" width="36" height="24"></canvas><span></span></button></div>
+    <div class="row"><div class="langs" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="az">AZ</button><button data-lang="tr">TR</button><button data-lang="ru">RU</button></div><button class="sq snd" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M1 4h2v4H1zM3 3h1v6H3zM4 2h1v8H4zM5 1h1v10H5z"/><path class="w" d="M8 4h1v4H8zM10 2h1v8h-1z"/><path class="x" d="M8 4h1v1H8zM9 5h1v2H9zM10 4h1v1h-1zM8 7h1v1H8zM10 7h1v1h-1z"/></svg></button></div>
+    <p class="keys" data-t="keys"></p>
+  </div>
+</section>
+
+<section id="pick" data-ui><div class="sheet"><h2 id="picktitle"></h2><div id="cards"></div><button class="link" id="reroll"></button></div></section>
+<section id="shop" data-ui><div class="sheet"><h2 data-t="shop"></h2><span class="gold"><canvas class="coin"></canvas><b id="bank2"></b></span><div id="wares"></div><button class="alt" id="shopback" data-t="back"></button></div></section>
+<section id="end" data-ui><div class="card">
+  <h2 id="endtitle"></h2><div id="endpips" class="pips"></div><p id="endline"></p>
+  <dl><div class="tot"><dt data-t="score"></dt><dd id="r-score"></dd></div><div><dt data-t="coins"></dt><dd id="r-coins"></dd></div><div><dt data-t="kills"></dt><dd id="r-kills"></dd></div><div><dt data-t="streak"></dt><dd id="r-streak"></dd></div></dl>
+  <div id="note"></div><div id="goal"><p id="goaltext"></p><i><b id="goalbar"></b></i></div>
+  <button class="main" id="again" data-t="again"></button><div class="two"><button class="alt" id="eshop" data-t="shop"></button><button class="alt" id="tomenu" data-t="back"></button></div><button class="link" id="share" data-t="share"></button><p id="copied" role="status"></p>
+</div></section>
+<section id="pause" data-ui><div class="card"><h2 data-t="pause"></h2><button class="main" id="resume" data-t="resume"></button><div class="row mid"><button class="sq snd" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M1 4h2v4H1zM3 3h1v6H3zM4 2h1v8H4zM5 1h1v10H5z"/><path class="w" d="M8 4h1v4H8zM10 2h1v8h-1z"/><path class="x" d="M8 4h1v1H8zM9 5h1v2H9zM10 4h1v1h-1zM8 7h1v1H8zM10 7h1v1h-1z"/></svg></button><button class="alt" id="quit" data-t="quit"></button></div></div></section>
+<script src="sim.js"></script><script src="themes/az.js"></script><script src="themes/tr.js"></script><script src="text.js"></script><script src="sound.js"></script><script src="art.js"></script><script src="game.js"></script>
+</body>
+</html>
