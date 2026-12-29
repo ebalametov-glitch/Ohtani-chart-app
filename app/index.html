@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Rooftop Messenger</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Run across the rooftops and deliver the letter before the lantern goes out.">
+<meta property="og:title" content="Rooftop Messenger">
+<meta property="og:description" content="Deliver the letter before the lantern goes out. A two-minute retro run.">
+<meta name="theme-color" content="#1b1630">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%231b1630' d='M0 0h8v8H0z'/%3E%3Cpath fill='%23ffc95e' d='M2 2h4v5H2z'/%3E%3Cpath fill='%23fffbe0' d='M3 3h2v3H3z'/%3E%3Cpath fill='%23e8a878' d='M3 1h2v1H3z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="menu">
+<canvas id="c" aria-hidden="true"></canvas>
+
+<div id="hud">
+  <div id="oil"><canvas id="ic-oil"></canvas><i><b id="oilbar"></b></i></div>
+  <div id="score"><span id="time">0:00.0</span><span class="sw"><canvas id="ic-sweet"></canvas><span id="sweets">0</span></span></div>
+  <div class="tools" data-ui><button class="sq snd" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M1 4h2v4H1zM3 3h1v6H3zM4 2h1v8H4zM5 1h1v10H5z"/><path class="w" d="M8 4h1v4H8zM10 2h1v8h-1z"/><path class="x" d="M8 4h1v1H8zM9 5h1v2H9zM10 4h1v1h-1zM8 7h1v1H8zM10 7h1v1h-1z"/></svg></button><button class="sq" id="b-pause" aria-label="Pause"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M3 2h2v8H3zM7 2h2v8H7z"/></svg></button></div>
+  <div id="road"><b id="way"></b></div>
+</div>
+<div id="wind" data-w="calm"><svg viewBox="0 0 18 7" shape-rendering="crispEdges"><path d="M0 3h1v1H0zM1 2h1v3H1zM2 1h1v5H2zM3 0h1v7H3zM7 3h1v1H7zM8 2h1v3H8zM9 1h1v5H9zM10 0h1v7h-1zM14 3h1v1h-1zM15 2h1v3h-1zM16 1h1v5h-1zM17 0h1v7h-1z"/></svg><span id="windname"></span></div>
+<p id="hint" role="status"></p>
+<div id="pads"><button id="b-toss" tabindex="-1"><canvas id="ic-toss"></canvas><span data-t="toss"></span></button><button id="b-jump" tabindex="-1"><svg viewBox="0 0 9 9" shape-rendering="crispEdges"><path d="M4 0h1v1H4zM3 1h3v1H3zM2 2h5v1H2zM1 3h7v1H1zM3 4h3v5H3z"/></svg><span data-t="jump"></span></button></div>
+
+<section id="menu" data-ui>
+  <header><h1 data-t="title"></h1><p data-t="sub"></p><p id="rival" hidden></p></header>
+  <div class="foot">
+    <div class="cities" role="group"><button data-c="az"><canvas id="flag-az" width="36" height="24"></canvas><span></span></button><button data-c="tr"><canvas id="flag-tr" width="36" height="24"></canvas><span></span></button></div>
+    <button class="main" id="go" data-t="start"></button>
+    <div class="row"><div class="langs" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="az">AZ</button><button data-lang="tr">TR</button><button data-lang="ru">RU</button></div><button class="sq snd" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M1 4h2v4H1zM3 3h1v6H3zM4 2h1v8H4zM5 1h1v10H5z"/><path class="w" d="M8 4h1v4H8zM10 2h1v8h-1z"/><path class="x" d="M8 4h1v1H8zM9 5h1v2H9zM10 4h1v1h-1zM8 7h1v1H8zM10 7h1v1h-1z"/></svg></button></div>
+    <p class="keys" data-t="keys"></p>
+  </div>
+</section>
+
+<section id="end" data-ui>
+  <div class="card">
+    <h2 id="endtitle"></h2>
+    <dl id="sum"><div><dt data-t="time"></dt><dd id="r-time"></dd></div><div><dt><canvas id="ic-sweet2"></canvas><span data-t="treats"></span></dt><dd id="r-sweets"></dd></div><div class="tot"><dt data-t="total"></dt><dd id="r-total"></dd></div></dl>
+    <div id="fail"><p id="failway"></p><i><b id="failbar"></b></i></div>
+    <p id="note"></p>
+    <button class="main" id="again" data-t="again"></button>
+    <button class="alt" id="share" data-t="share"></button>
+    <p id="copied" role="status"></p>
+    <button class="link" id="tomenu" data-t="menu"></button>
+  </div>
+</section>
+<section id="paused" data-ui><div class="card"><h2 data-t="pause"></h2><button class="main" id="resume" data-t="resume"></button><button class="link" id="pmenu" data-t="menu"></button></div></section>
+
+<script src="sim.js"></script><script src="themes/az.js"></script><script src="themes/tr.js"></script><script src="text.js"></script><script src="sound.js"></script><script src="game.js"></script>
+</body>
+</html>
